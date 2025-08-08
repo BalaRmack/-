@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Фитнес‑тренер: приседания (MediaPipe)</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin:0; font-family: system-ui, Arial, sans-serif; display:grid; gap:12px; padding:12px; }
+    .wrap { position:relative; max-width:900px; margin:0 auto; }
+    video, canvas { width:100%; height:auto; border-radius:12px; background:#111; }
+    .hud { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content: space-between; }
+    .left, .right { display:flex; gap:8px; align-items:center; }
+    .badge { padding:6px 10px; border-radius:8px; background:#0b5; color:#fff; font-weight:600; }
+    button, select { padding:8px 10px; border-radius:8px; border:1px solid #888; background:transparent; color:inherit; }
+    .status { font-weight:600; }
+    .hint { opacity:.8; font-size:.95rem; }
+    .error { color:#f33; font-weight:700; }
+  </style>
+  <!-- Стабильные CDN MediaPipe -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/pose.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3/camera_utils.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3/drawing_utils.min.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hud">
+      <div class="left">
+        <span class="badge">Счёт: <span id="count">0</span></span>
+        <span class="status" id="status">Готов</span>
+      </div>
+      <div class="right">
+        <select id="exercise">
+          <option value="squat">Приседания</option>
+        </select>
+        <button id="startBtn">Старт</button>
+        <button id="switchBtn">Сменить камеру</button>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <canvas id="canvas"></canvas>
+      <video id="video" playsinline muted></video>
+    </div>
+
+    <p class="hint">
+      Советы: стань так, чтобы камера видела бёдра и колени полностью. Освещение — яркое и ровное.
+    </p>
+  </div>
+
+  <script>
+  (() => {
+    const videoEl = document.getElementById('video');
+    const canvasEl = document.getElementById('canvas');
+    const ctx = canvasEl.getContext('2d');
+    const countEl = document.getElementById('count');
+    const statusEl = document.getElementById('status');
+    const startBtn = document.getElementById('startBtn');
+    const switchBtn = document.getElementById('switchBtn');
+    const exerciseSel = document.getElementById('exercise');
+
+    let pose = null;
+    let camera = null;
+    let running = false;
+    let facingMode = 'user'; // 'user' (фронт) | 'environment' (тыл)
+    let count = 0;
+    let state = 'up';
+    const thresholds = { down: 100, up: 160 };
+
+    function setStatus(msg, isError=false) {
+      statusEl.textContent = msg;
+      statusEl.classList.toggle('error', isError);
+      console[isError ? 'error' : 'log'](msg);
+    }
+
+    function beep() {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.connect(g); g.connect(ac.destination);
+        o.frequency.value = 880; g.gain.setValueAtTime(0.001, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.1, ac.currentTime + 0.01);
+        o.start(); o.stop(ac.currentTime + 0.12);
+      } catch(_) {}
+    }
+
+    function toPx(lm, w, h) {
+      return { x: lm.x * w, y: lm.y * h, visibility: lm.visibility ?? 0 };
+    }
+
+    function angle(a, b, c) {
+      const ab = { x: a.x - b.x, y: a.y - b.y };
+      const cb = { x: c.x - b.x, y: c.y - b.y };
+      const dot = ab.x * cb.x + ab.y * cb.y;
+      const abm = Math.hypot(ab.x, ab.y);
+      const cbm = Math.hypot(cb.x, cb.y);
+      const cos = Math.min(Math.max(dot / (abm * cbm + 1e-6), -1), 1);
+      return Math.acos(cos) * 180 / Math.PI;
+    }
+
+    function chooseSide(lms) {
+      // Индексы MediaPipe: 25=L_knee, 26=R_knee
+      const lv = lms[25]?.visibility ?? 0, rv = lms[26]?.visibility ?? 0;
+      return rv >= lv ? 'right' : 'left';
+    }
+
+    function drawResults(results) {
+      const w = canvasEl.width, h = canvasEl.height;
+      const mirrored = (facingMode === 'user');
+
+      // Рисуем видео
+      ctx.save();
+      if (mirrored) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+      ctx.drawImage(results.image, 0, 0, w, h);
+
+      // Лэндмарки
+      const lms = results.poseLandmarks || [];
+      if (lms.length) {
+        // Скелет
+        drawConnectors(ctx, lms, POSE_CONNECTIONS, { color: '#00b0ff', lineWidth: 3 });
+        drawLandmarks(ctx, lms, { color: '#00e676', lineWidth: 2, radius: 3 });
+      }
+      ctx.restore();
+
+      if (!lms.length) {
+        setStatus('Не вижу человека');
+        return;
+      }
+
+      // Счётчик приседаний
+      const side = chooseSide(lms);
+      const idx = side === 'right'
+        ? { hip: 24, knee: 26, ankle: 28 }
+        : { hip: 23, knee: 25, ankle: 27 };
+
+      const hip = toPx(lms[idx.hip], w, h);
+      const knee = toPx(lms[idx.knee], w, h);
+      const ankle = toPx(lms[idx.ankle], w, h);
+
+      if (hip.visibility < 0.2 || knee.visibility < 0.2 || ankle.visibility < 0.2) {
+        setStatus('Нужно лучше видеть бёдра/колени');
+        return;
+      }
+
+      const ang = angle(hip, knee, ankle);
+      setStatus(`Угол колена: ${ang.toFixed(0)}° (${state})`);
+      if (ang < thresholds.down && state === 'up') {
+        state = 'down';
+      } else if (ang > thresholds.up && state === 'down') {
+        state = 'up';
+        count++; countEl.textContent = count; beep();
+      }
+
+      // Подпись угла у колена (учитывая зеркало)
+      ctx.save();
+      if (mirrored) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+      ctx.fillStyle = '#ffeb3b';
+      ctx.font = '16px system-ui, Arial';
+      ctx.fillText(`${ang.toFixed(0)}°`, knee.x + 8, knee.y - 8);
+      ctx.restore();
+    }
+
+    function resizeCanvasToVideo() {
+      const vw = videoEl.videoWidth || 1280;
+      const vh = videoEl.videoHeight || 720;
+      canvasEl.width = vw;
+      canvasEl.height = vh;
+    }
+
+    async function start() {
+      if (running) return;
+      // Инициализируем MediaPipe Pose
+      pose = new Pose.Pose({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose@0.5/${file}`
+      });
+      pose.setOptions({
+        modelComplexity: 1,
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+      pose.onResults((results) => {
+        if (!canvasEl.width || !canvasEl.height) resizeCanvasToVideo();
+        drawResults(results);
+      });
+
+      // Камера
+      camera = new Camera(videoEl, {
+        onFrame: async () => { await pose.send({ image: videoEl }); },
+        width: 1280,
+        height: 720,
+        facingMode
+      });
+
+      count = 0; countEl.textContent = count; state = 'up';
+      setStatus('Готов');
+      await camera.start();
+      running = true;
+      startBtn.textContent = 'Стоп';
+    }
+
+    async function stop() {
+      if (!running) return;
+      try { await camera.stop(); } catch(_) {}
+      running = false;
+      startBtn.textContent = 'Старт';
+      setStatus('Пауза');
+    }
+
+    startBtn.addEventListener('click', async () => {
+      if (running) await stop(); else await start();
+    });
+
+    switchBtn.addEventListener('click', async () => {
+      facingMode = (facingMode === 'user') ? 'environment' : 'user';
+      if (running) {
+        await stop();
+        await start();
+      }
+    });
+
+    if (location.protocol === 'file:') {
+      setStatus('Запусти через локальный сервер (http://...), иначе камера может не заработать.', true);
+    }
+  })();
+  </script>
+</body>
+</html>
