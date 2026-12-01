@@ -23,7 +23,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 3
 
       - name: JDK 17
         uses: actions/setup-java@v4
@@ -31,27 +31,39 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Точные версии platform/build-tools
+      - name: Android SDK (из образа раннера)
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          set -uo pipefail
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" | tee -a /tmp/sdk.log
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          ls "$ANDROID_HOME" 2>&1 | tee -a /tmp/sdk.log
+          echo "-- platforms:"; ls "$ANDROID_HOME/platforms" 2>&1 | tee -a /tmp/sdk.log
+          echo "-- build-tools:"; ls "$ANDROID_HOME/build-tools" 2>&1 | tee -a /tmp/sdk.log
+          SDKM="$(ls "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 2>/dev/null || ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          echo "SDKM=$SDKM" | tee -a /tmp/sdk.log
+          if [ -n "${SDKM:-}" ]; then
+            yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+            "$SDKM" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -20 | tee -a /tmp/sdk.log || true
+          fi
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          java -version
-          echo "ANDROID_HOME=$ANDROID_HOME"
+          java -version 2>&1 | tee -a /tmp/sdk.log
 
       - name: Assemble debug APK
-        run: chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Проверка, что APK на месте
         run: |
-          ls -l app/build/outputs/apk/debug/
+          set -uo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace --console=plain assembleDebug 2>&1 | tee /tmp/build.log
+          exit "${PIPESTATUS[0]}"
+
+      - name: Проверка APK
+        run: |
+          ls -l app/build/outputs/apk/debug/ | tee -a /tmp/build.log
           APK=app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$APK" | head -20 || true
-          du -h "$APK"
+          "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0/aapt2" dump badging "$APK" 2>/dev/null | head -25 | tee -a /tmp/build.log || true
+          du -h "$APK" | tee -a /tmp/build.log
 
       - name: Artifact
         uses: actions/upload-artifact@v4
@@ -61,23 +73,28 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Положить APK в репозиторий (dist/) и в Release
+      - name: Логи и APK в репозиторий
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -euo pipefail
-          APK=app/build/outputs/apk/debug/app-debug.apk
-          mkdir -p dist
-          cp "$APK" dist/ai-pocket-debug.apk
+          set -uo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f dist/ai-pocket-debug.apk
-          git commit -m "build: AI Pocket debug APK" -m "[skip ci]" || echo "нет изменений для коммита"
-          git pull --rebase origin "$GITHUB_REF_NAME" || true
-          git push origin "HEAD:$GITHUB_REF_NAME" || echo "push apk пропущен"
+          mkdir -p dist
+          { echo "=== sdk ==="; cat /tmp/sdk.log 2>/dev/null; echo; echo "=== gradle (tail 400) ==="; tail -400 /tmp/build.log 2>/dev/null; } > dist/build.log
+          git add -f dist/build.log
+          if [ -s app/build/outputs/apk/debug/app-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-debug.apk dist/ai-pocket-debug.apk
+            git add -f dist/ai-pocket-debug.apk
+          fi
+          git commit -m "ci: журнал сборки$( [ -f dist/ai-pocket-debug.apk ] && echo ' + APK' )" -m "[skip ci]" || echo "нечего коммитить"
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME" >/dev/null 2>&1 || true
+          git push origin "HEAD:$GITHUB_REF_NAME" 2>&1 | tail -3 || echo "push не вышел"
 
-          TAG="apk-$(date -u +%Y%m%d-%H%M%S)"
-          gh release create "$TAG" "$APK#AI-Pocket-debug.apk" \
-            --title "AI Pocket · $TAG" \
-            --notes "Сборка из \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}). Установка: скачать APK → разрешить установку из неизвестных источников → открыть файл. Ключ TokenRouter вводится в ⚙ настройках приложения." \
-            || echo "релиз не создан"
+          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
+            TAG="apk-$(date -u +%Y%m%d-%H%M%S)"
+            gh release create "$TAG" "app/build/outputs/apk/debug/app-debug.apk#AI-Pocket-debug.apk" \
+              --title "AI Pocket · $TAG" \
+              --notes "Сборка из \`${GITHUB_REF_NAME}\` (${GITHUB_SHA:0:7}). Установка: скачать APK → разрешить установку из неизвестных источников → открыть файл. Ключ TokenRouter вводится в ⚙ настройках приложения." 2>&1 | tail -2 || echo "релиз не создан"
+          fi
