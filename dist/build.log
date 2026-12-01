@@ -82,20 +82,21 @@ You can resolve this warning in Android Studio via `Refactor` > `Migrate BuildCo
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
-> Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugJniLibFolders
 > Task :app:checkDebugDuplicateClasses
 > Task :app:processDebugResources
-> Task :app:mergeExtDexDebug
-> Task :app:mergeLibDexDebug
-> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:compileDebugKotlin
+> Task :app:mergeExtDexDebug
 > Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
+> Task :app:mergeLibDexDebug
 > Task :app:writeDebugSigningConfigVersions
 
 > Task :app:compileDebugKotlin
@@ -123,12 +124,12 @@ w: file:///home/runner/work/-/-/app/src/main/java/com/aipocket/app/MarkdownLite.
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
 
-BUILD SUCCESSFUL in 1m 20s
+BUILD SUCCESSFUL in 1m 44s
 37 actionable tasks: 37 executed
 total 6024
--rw-r--r-- 1 runner runner 6163810 Dec  1 10:56 app-debug.apk
--rw-r--r-- 1 runner runner     406 Dec  1 10:56 output-metadata.json
-package: name='com.aipocket.app' versionCode='1' versionName='1.0.0-debug' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
+-rw-r--r-- 1 runner runner 6163980 Dec  1 10:59 app-debug.apk
+-rw-r--r-- 1 runner runner     406 Dec  1 10:59 output-metadata.json
+package: name='com.aipocket.app' versionCode='1' versionName='1.1.0-debug' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 sdkVersion:'24'
 targetSdkVersion:'34'
 uses-permission: name='android.permission.INTERNET'
