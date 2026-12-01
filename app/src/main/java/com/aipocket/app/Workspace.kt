@@ -50,41 +50,52 @@ class Workspace(private val ctx: Context) {
             return out
         }
 
-        override fun list(rel: String): List<Entry> = try {
+        override fun list(rel: String) : List<Entry> {
+            return try {
             (f(rel).listFiles() ?: emptyArray())
                 .map { Entry(it.name, it.isDirectory, it.length()) }
                 .sortedWith(compareByDescending<Entry> { it.isDir }.thenBy { it.name.lowercase(Locale.US) })
         } catch (e: Exception) {
             emptyList()
         }
+        }
 
-        override fun read(rel: String, maxBytes: Int): String = try {
+        override fun read(rel: String, maxBytes: Int) : String {
+            return try {
             val file = f(rel)
             if (!file.exists() || file.isDirectory) ""
             else file.inputStream().use { readLimited(it, maxBytes).first }
         } catch (e: Exception) {
             ""
         }
+        }
 
-        override fun exists(rel: String): Boolean = try {
+        override fun exists(rel: String) : Boolean {
+            return try {
             f(rel).exists()
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun isDir(rel: String): Boolean = try {
+        override fun isDir(rel: String) : Boolean {
+            return try {
             f(rel).isDirectory
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun size(rel: String): Long = try {
+        override fun size(rel: String) : Long {
+            return try {
             f(rel).length()
         } catch (e: Exception) {
             0L
         }
+        }
 
-        override fun write(rel: String, text: String, append: Boolean): Boolean = try {
+        override fun write(rel: String, text: String, append: Boolean) : Boolean {
+            return try {
             if (!writable) return false
             val out = f(rel)
             out.parentFile?.mkdirs()
@@ -93,14 +104,18 @@ class Workspace(private val ctx: Context) {
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun mkdir(rel: String): Boolean = try {
+        override fun mkdir(rel: String) : Boolean {
+            return try {
             writable && f(rel).mkdirs()
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun delete(rel: String): Boolean = try {
+        override fun delete(rel: String) : Boolean {
+            return try {
             if (!writable) return false
             if (normalizeRel(rel).isEmpty()) return false
             val target = f(rel)
@@ -108,8 +123,10 @@ class Workspace(private val ctx: Context) {
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun move(from: String, to: String): Boolean = try {
+        override fun move(from: String, to: String) : Boolean {
+            return try {
             if (!writable) return false
             val src = f(from)
             val dst = f(to)
@@ -118,18 +135,21 @@ class Workspace(private val ctx: Context) {
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun child(rel: String): File? = try {
+        override fun child(rel: String) : File? {
+            return try {
             f(rel)
         } catch (e: Exception) {
             null
+        }
         }
     }
 
     /** Корень поверх SAF-папки, выбранной через OpenDocumentTree. */
     class TreeRoot(private val ctx: Context, label: String, treeUri: Uri) : Root(label, true) {
 
-        private val authority: String = treeUri.authority ?: DocumentsContract.AUTHORITY
+        private val authority: String = treeUri.authority ?: "com.android.externalstorage.documents"
         private val treeDocId: String = DocumentsContract.getTreeDocumentId(treeUri)
         private val rootDoc: Uri = DocumentsContract.buildDocumentUri(authority, treeDocId)
 
@@ -217,7 +237,8 @@ class Workspace(private val ctx: Context) {
             return out
         }
 
-        override fun list(rel: String): List<Entry> = try {
+        override fun list(rel: String) : List<Entry> {
+            return try {
             val pair = split(rel)
             entriesOf(pair.first).map { t ->
                 val size = if (t.third) 0L else docSize(t.first)
@@ -225,6 +246,13 @@ class Workspace(private val ctx: Context) {
             }.sortedWith(compareByDescending<Entry> { it.isDir }.thenBy { it.name.lowercase(Locale.US) })
         } catch (e: Exception) {
             emptyList()
+        }
+        }
+
+        private fun readRaw(ctx: Context, uri: Uri): String = try {
+            ctx.contentResolver.openInputStream(uri)?.use { readLimited(it, 2_000_000).first } ?: ""
+        } catch (e: Exception) {
+            ""
         }
 
         private fun docSize(docId: String): Long {
@@ -242,21 +270,26 @@ class Workspace(private val ctx: Context) {
             return 0L
         }
 
-        override fun read(rel: String, maxBytes: Int): String = try {
+        override fun read(rel: String, maxBytes: Int) : String {
+            return try {
             val uri = walk(rel)
             if (uri == null) ""
             else ctx.contentResolver.openInputStream(uri)?.use { readLimited(it, maxBytes).first } ?: ""
         } catch (e: Exception) {
             ""
         }
+        }
 
-        override fun exists(rel: String): Boolean = try {
+        override fun exists(rel: String) : Boolean {
+            return try {
             normalizeRel(rel).isEmpty() || walk(rel) != null
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun isDir(rel: String): Boolean = try {
+        override fun isDir(rel: String) : Boolean {
+            return try {
             if (normalizeRel(rel).isEmpty()) true
             else {
                 val uri = walk(rel)
@@ -275,19 +308,23 @@ class Workspace(private val ctx: Context) {
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun size(rel: String): Long = try {
+        override fun size(rel: String) : Long {
+            return try {
             val uri = walk(rel)
             if (uri == null) 0L else docSize(DocumentsContract.getDocumentId(uri))
         } catch (e: Exception) {
             0L
         }
+        }
 
-        override fun write(rel: String, text: String, append: Boolean): Boolean = try {
+        override fun write(rel: String, text: String, append: Boolean) : Boolean {
+            return try {
             val pair = split(rel)
             val name = pair.second
             if (name.isEmpty()) return false
-            var docId = findChild(pair.first, name)?.let { DocumentsContract.getDocumentId(it) }
+            var docId: String? = findChild(pair.first, name)?.let { DocumentsContract.getDocumentId(it) }
             if (docId == null) {
                 val created = try {
                     DocumentsContract.createDocument(ctx.contentResolver, docOf(pair.first), mimeOf(name), name)
@@ -297,15 +334,18 @@ class Workspace(private val ctx: Context) {
                 if (created == null) return false
                 docId = DocumentsContract.getDocumentId(created)
             }
-            val mode = if (append) "at" else "wt"
-            val out = ctx.contentResolver.openOutputStream(docOf(docId), mode) ?: return false
-            out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
+            val id = docId ?: return false
+            val payload = if (append) (readRaw(ctx, docOf(id)) + text) else text
+            val out = ctx.contentResolver.openOutputStream(docOf(id), "wt") ?: return false
+            out.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
             true
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun mkdir(rel: String): Boolean = try {
+        override fun mkdir(rel: String) : Boolean {
+            return try {
             val clean = normalizeRel(rel)
             if (clean.isEmpty()) return true
             var docId = treeDocId
@@ -330,22 +370,27 @@ class Workspace(private val ctx: Context) {
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun delete(rel: String): Boolean = try {
+        override fun delete(rel: String) : Boolean {
+            return try {
             if (normalizeRel(rel).isEmpty()) return false
             val uri = walk(rel) ?: return false
             DocumentsContract.deleteDocument(ctx.contentResolver, uri)
         } catch (e: Exception) {
             false
         }
+        }
 
-        override fun move(from: String, to: String): Boolean = try {
+        override fun move(from: String, to: String) : Boolean {
+            return try {
             val srcUri = walk(from) ?: return false
             val newName = normalizeRel(to).substringAfterLast('/')
             if (newName.isEmpty()) false
             else DocumentsContract.renameDocument(ctx.contentResolver, srcUri, newName) != null
         } catch (e: Exception) {
             false
+        }
         }
     }
 
@@ -489,8 +534,7 @@ class Workspace(private val ctx: Context) {
                 .append(", элементов в корне: ").append(n).append('\n')
         }
         val defaultRoot = Settings.agentRoot(ctx).ifBlank { PROJECT }
-        sb.append("по умолчанию путь без метки = ").append(defaultRoot).append("/
-")
+        sb.append("по умолчанию путь без метки = ").append(defaultRoot).append("/").append('\n')
         val trees = Settings.trees(ctx)
         if (trees.isEmpty()) {
             sb.append("(доступа к папкам телефона ещё нет — пользователь может выдать его в ⚙ → «Папки для агента»)")

@@ -655,7 +655,7 @@ class CodeAgentFragment : Fragment() {
             val out = File(ctx.filesDir, "project-" + System.currentTimeMillis() / 1000 + ".zip")
             val n = ws.zipDir(ws.projectDir(), out)
             Bg.ui {
-                if (!isAdded) return@Bg.ui
+                if (!isAdded) return@ui
                 setStatus(null, false)
                 requireContext().toast("архив: " + out.absolutePath + " · файлов: " + n)
                 if (n > 0) showFile(out.absolutePath)
@@ -672,7 +672,7 @@ class CodeAgentFragment : Fragment() {
                 ""
             }
             Bg.ui {
-                if (!isAdded) return@Bg.ui
+                if (!isAdded) return@ui
                 val tv = TextView(ctx)
                 tv.typeface = Typeface.MONOSPACE
                 tv.textSize = 12f
@@ -934,13 +934,13 @@ class CodeAgentFragment : Fragment() {
                     "ошибка: " + (t.message ?: t.javaClass.simpleName)
                 }
                 val clipped = result.take(TOOL_RESULT_LIMIT)
-                reports.add((i + 1) + ") " + label + "\n" + clipped)
+                reports.add("" + (i + 1) + ") " + label + "\n" + clipped)
                 turnLog.append(label).append('\n')
                 turnLog.append("   ↳ ").append(clipped.replace("\n", "\n   ").preview(500)).append('\n')
                 if (fromTools) history.put(toolResult(a, clipped))
                 rememberChange(a, clipped, ws)
                 Bg.ui {
-                    if (!isAdded) return@Bg.ui
+                    if (!isAdded) return@ui
                     msgs.getOrNull(liveIndex)?.let { live ->
                         live.toolLog = turnLog.toString().trimEnd()
                         if (adapter.items.size == msgs.size) adapter.notifyItemChanged(liveIndex)
@@ -963,7 +963,7 @@ class CodeAgentFragment : Fragment() {
             Bg.ui {
                 if (!isAdded) {
                     call = null
-                    return@Bg.ui
+                    return@ui
                 }
                 ChatStore.save(appCtx, threadId, msgs, NS)
                 refreshChanges()
