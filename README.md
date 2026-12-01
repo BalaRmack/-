@@ -6,6 +6,17 @@ OpenAI-совместимый API, из коробки добавлен **TokenR
 
 ## ⬇️ Готовый APK
 
+Прямая ссылка на последнюю сборку (в браузере на телефоне — сразу скачает файл):
+
+```
+https://github.com/BalaRmack/-/releases/latest/download/app-debug.apk
+```
+
+QR-код для быстрой установки — [`dist/qr-install-apk.png`](dist/qr-install-apk.png)
+(навести камеру телефона). Тот же файл лежит в репозитории:
+[`dist/ai-pocket-debug.apk`](dist/ai-pocket-debug.apk) и в
+[Releases](https://github.com/BalaRmack/-/releases) (под именем `app-debug.apk`).
+
 APK собирается в GitHub Actions и кладётся в два места:
 
 1. **Releases** этого репозитория — файл `AI-Pocket-debug.apk`
