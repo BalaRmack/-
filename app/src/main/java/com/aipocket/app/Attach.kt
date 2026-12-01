@@ -189,7 +189,7 @@ object Attach {
 
     /** Уменьшенное превью для показа в пузыре сообщения. */
     fun thumbnail(ctx: Context, a: Att, maxPx: Int): Bitmap? {
-        val f = a.file(ctx) ?: return null
+        val f = a.localFile(ctx) ?: return null
         return try {
             val opts = BitmapFactory.Options()
             opts.inJustDecodeBounds = true

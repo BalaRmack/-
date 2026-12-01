@@ -205,7 +205,7 @@ class ChatFragment : Fragment() {
     }
 
     private fun showImage(a: Att) {
-        val f = a.file(requireContext()) ?: run {
+        val f = a.localFile(requireContext()) ?: run {
             requireContext().toast("Файл картинки уже удалён")
             return
         }

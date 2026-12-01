@@ -40,7 +40,7 @@ data class Att(
         return o
     }
 
-    fun file(ctx: Context): File? = file?.let { File(attDir(ctx), it) }?.takeIf { it.exists() }
+    fun localFile(ctx: Context): File? = file?.let { File(attDir(ctx), it) }?.takeIf { it.exists() }
 
     /** Превращает вложение в текст/картинку для запроса. */
     fun asPrompt(): String = when {
@@ -51,7 +51,7 @@ data class Att(
 
     fun dataUrl(ctx: Context): String? {
         if (!image) return null
-        val f = file(ctx) ?: return null
+        val f = localFile(ctx) ?: return null
         return try {
             val bytes = f.readBytes()
             val mimeOf = if (f.name.endsWith(".png")) "image/png" else "image/jpeg"
