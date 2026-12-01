@@ -124,6 +124,9 @@ class SettingsActivity : AppCompatActivity() {
             if (uri != null) grantFolder(uri)
         }
 
+        findViewById<TextView>(R.id.settings_title).text =
+            getString(R.string.settings) + " · v" + appVersion()
+
         findViewById<ImageButton>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<ImageButton>(R.id.btn_eye).setOnClickListener {
             keyVisible = !keyVisible
@@ -316,6 +319,12 @@ class SettingsActivity : AppCompatActivity() {
         val agent = agentSystemField.text.toString().trim()
         Settings.setAgentSystem(this, if (agent.isEmpty()) Settings.defaultAgentPrompt else agent)
         Settings.setAgentMaxSteps(this, stepsSeek.progress + 1)
+    }
+
+    private fun appVersion(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+    } catch (e: Exception) {
+        "?"
     }
 
     private fun showFolders() {
