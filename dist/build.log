@@ -78,24 +78,24 @@ You can resolve this warning in Android Studio via `Refactor` > `Migrate BuildCo
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
-> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugJniLibFolders
-> Task :app:processDebugResources
+> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:mergeLibDexDebug
+> Task :app:processDebugResources
 > Task :app:stripDebugDebugSymbols NO-SOURCE
-> Task :app:mergeExtDexDebug
 > Task :app:validateSigningDebug
+> Task :app:mergeExtDexDebug
 > Task :app:writeDebugAppMetadata
+> Task :app:mergeLibDexDebug
 > Task :app:writeDebugSigningConfigVersions
 
 > Task :app:compileDebugKotlin
@@ -117,11 +117,11 @@ w: file:///home/runner/work/-/-/app/src/main/java/com/aipocket/app/MarkdownLite.
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
 
-BUILD SUCCESSFUL in 1m 13s
+BUILD SUCCESSFUL in 1m 10s
 37 actionable tasks: 37 executed
-total 5860
--rw-r--r-- 1 runner runner 5992602 Dec  1 07:49 app-debug.apk
--rw-r--r-- 1 runner runner     406 Dec  1 07:49 output-metadata.json
+total 5940
+-rw-r--r-- 1 runner runner 6077574 Dec  1 07:52 app-debug.apk
+-rw-r--r-- 1 runner runner     406 Dec  1 07:52 output-metadata.json
 package: name='com.aipocket.app' versionCode='1' versionName='1.0.0-debug' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 sdkVersion:'24'
 targetSdkVersion:'34'
@@ -148,3 +148,7 @@ application-label-en-CA:'AI Pocket'
 application-label-en-GB:'AI Pocket'
 application-label-en-IN:'AI Pocket'
 5.8M	app/build/outputs/apk/debug/app-debug.apk
+Signer #1 certificate DN: C=RU, O=aipocket, CN=AI Pocket debug key
+Signer #1 certificate SHA-256 digest: 5dd48addfd7778ef02e35d59d382c1bd696d53e1488aa78e2fb9f6632337f731
+Signer #1 certificate SHA-1 digest: 333bd76ef1537def13419e322f7b38ba92fc588f
+Signer #1 certificate MD5 digest: 2733f6bbda0ac1603a037c4554f4e8ee
