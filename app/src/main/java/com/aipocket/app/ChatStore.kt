@@ -11,7 +11,13 @@ data class Msg(
     var text: String,
     val ts: Long = System.currentTimeMillis(),
     val atts: List<Att> = emptyList(),
-    var failed: Boolean = false
+    var failed: Boolean = false,
+    /** код, извлечённый из ответа (для кнопки «Применить») */
+    var code: String = "",
+    /** правка уже внесена в файл */
+    var applied: Boolean = false,
+    /** полный промпт, который реально уходил в API (для повторов и истории) */
+    var apiText: String = ""
 ) {
     val isUser: Boolean get() = role == "user"
     val isAi: Boolean get() = role == "assistant"

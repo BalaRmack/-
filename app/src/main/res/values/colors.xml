@@ -1,40 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#5B4CC4</color>
-    <color name="brand_container">#DCD6FF</color>
+    <color name="brand">#6C5CE7</color>
+    <color name="brand_container">#ECE8FF</color>
     <color name="accent">#0E8C7A</color>
 
-    <color name="bg_screen">#F4F3FB</color>
+    <color name="bg_screen">#F7F7F9</color>
     <color name="bg_surface">#FFFFFF</color>
     <color name="bg_elevated">#FFFFFF</color>
-    <color name="bg_field">#EEEDF7</color>
+    <color name="bg_field">#F1F1F5</color>
 
-    <color name="text_primary">#1B1B1F</color>
-    <color name="text_secondary">#5C5C66</color>
-    <color name="divider">#E1E0EA</color>
+    <color name="text_primary">#16161A</color>
+    <color name="text_secondary">#6A6A78</color>
+    <color name="divider">#E4E4EC</color>
 
-    <color name="bubble_user">#DCD6FF</color>
-    <color name="bubble_user_text">#241A5C</color>
+    <color name="bubble_user">#E7E3FB</color>
+    <color name="bubble_user_text">#241F45</color>
     <color name="bubble_ai">#FFFFFF</color>
-    <color name="bubble_ai_stroke">#E1E0EA</color>
-    <color name="code_block_bg">#EFEFF8</color>
+    <color name="bubble_ai_stroke">#E4E4EC</color>
+    <color name="code_block_bg">#EFEFF6</color>
 
     <color name="editor_bg">#FFFFFF</color>
-    <color name="editor_gutter">#F1F1F8</color>
-    <color name="editor_gutter_text">#9A9AA8</color>
-    <color name="editor_caret">#5B4CC4</color>
+    <color name="editor_gutter">#F6F6FA</color>
+    <color name="editor_gutter_text">#AFAFBE</color>
+    <color name="editor_caret">#6C5CE7</color>
 
-    <color name="syn_keyword">#8E24AA</color>
-    <color name="syn_string">#0F7B4F</color>
-    <color name="syn_comment">#9898A6</color>
-    <color name="syn_number">#1565C0</color>
-    <color name="syn_func">#B26A00</color>
-    <color name="syn_type">#0F6E9E</color>
+    <color name="syn_keyword">#8250DF</color>
+    <color name="syn_string">#0A7C4A</color>
+    <color name="syn_comment">#9C9CAC</color>
+    <color name="syn_number">#0550AE</color>
+    <color name="syn_func">#953800</color>
+    <color name="syn_type">#0969DA</color>
 
     <color name="error">#B3261E</color>
-    <color name="error_bg">#FCE9E7</color>
+    <color name="error_bg">#FBE9E7</color>
     <color name="ok">#1B7F4B</color>
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
-    <color name="launcher_bg">#5B4CC4</color>
+    <color name="launcher_bg">#6C5CE7</color>
 </resources>

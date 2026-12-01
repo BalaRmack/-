@@ -1,5 +1,4 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
   <solid android:color="@color/bubble_user"/>
-  <corners android:radius="18dp"/>
-  
+  <corners android:radius="20dp" android:topEndRadius="6dp"/>
 </shape>

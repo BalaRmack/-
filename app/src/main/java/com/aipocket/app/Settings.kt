@@ -149,6 +149,10 @@ object Settings {
     fun lastCodeFile(ctx: Context) = sp(ctx).getString("last_code_file", "") ?: ""
     fun setLastCodeFile(ctx: Context, v: String) = sp(ctx).edit().putString("last_code_file", v).apply()
 
+    /** 0 = обе панели, 1 = только редактор, 2 = только агент */
+    fun codeFocus(ctx: Context) = sp(ctx).getInt("code_focus", 0)
+    fun setCodeFocus(ctx: Context, v: Int) = sp(ctx).edit().putInt("code_focus", v).apply()
+
     fun lineNumbers(ctx: Context) = sp(ctx).getBoolean("line_numbers", true)
     fun setLineNumbers(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("line_numbers", v).apply()
 

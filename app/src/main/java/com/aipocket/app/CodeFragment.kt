@@ -12,55 +12,60 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Locale
 
-/** Режим кода: файл-редактор с подсветкой + ИИ-агент, который правит код прямо в файле. */
+/**
+ * Режим кода: сверху — чат-агент, снизу — редактор файла. Агент читает файл (и выделение),
+ * отвечает правкой и под каждым своим сообщением с котом даёт кнопку «Применить».
+ */
 class CodeFragment : Fragment() {
 
     private lateinit var editor: CodeEditText
+    private lateinit var editorBox: View
+    private lateinit var agentBox: View
+    private lateinit var agentList: RecyclerView
+    private lateinit var agentEmpty: TextView
+    private lateinit var agentTitle: TextView
+    private lateinit var editorTitle: TextView
+    private lateinit var editorInfo: TextView
     private lateinit var fileRow: LinearLayout
     private lateinit var quickRow: LinearLayout
-    private lateinit var aiPanel: View
-    private lateinit var aiHead: TextView
-    private lateinit var aiText: TextView
-    private lateinit var aiScroll: ScrollView
     private lateinit var aiPrompt: EditText
-    private lateinit var emptyView: TextView
-    private lateinit var info: TextView
-    private lateinit var btnApplySel: View
-    private lateinit var btnApplyFile: View
-    private lateinit var btnSend: View
+    private lateinit var btnSend: ImageButton
+    private lateinit var emptyView: View
+
+    private lateinit var adapter: AgentAdapter
+    private val agentMsgs = ArrayList<Msg>()
+    private val undo = ArrayList<String>()
 
     private var current = ""
     private var dirty = false
     private var loading = true
     private var aiCall: Api.Cancel? = null
-    private var aiRaw = ""
-    private var pendingApply = ""
-    private val session = ArrayList<Msg>()
-    private val undo = ArrayList<String>()
+    private var focus = FOCUS_SPLIT
     private var pickImport: ActivityResultLauncher<Array<String>>? = null
     private var saveTo: ActivityResultLauncher<String>? = null
 
     private val quickActions = listOf(
-        "Объяснить" to "Объясни по-русски, что делает этот код: сначала 2–3 строками overall, затем по ключевым блокам/функциям.",
-        "Найти баг" to "Найди баги, краевые случаи и места, где код сломается. По каждому пункту: что не так и как исправить. В конце верни исправленный код одним блоком ```.",
-        "Рефактор" to "Отрефактори код: читаемость, имена, структуры, без изменения поведения. Верни полный изменённый файл одним блоком ```.",
+        "Объяснить" to "Объясни по-русски, что делает этот код: сначала 2–3 строками, затем по ключевым блокам и функциям.",
+        "Найти баг" to "Найди баги, краевые случаи и места, где код упадёт. По каждому пункту: что не так и как исправить. В конце верни исправленный код одним блоком ```.",
+        "Рефактор" to "Отрефактори код: читаемость, имена, структуры — без изменения поведения. Верни полный изменённый файл одним блоком ```.",
         "Тесты" to "Напиши тесты для этого кода на стандартном фреймворке языка файла. Верни код тестов одним блоком ```.",
         "Комментарии" to "Добавь полезные комментарии на русском туда, где логика не очевидна. Верни полный код одним блоком ```.",
         "Оптимизировать" to "Найди узкие места производительности и оптимизируй их. Кратко объясни эффект и верни код одним блоком ```.",
-        "Документация" to "Добавь docstring/JSDoc-документацию ко всем публичным функциям и классам. Верни полный код одним блоком ```."
+        "Документация" to "Добавь docstring/JSDoc/TSDoc ко всем публичным функциям и классам. Верни полный код одним блоком ```.",
+        "Проект целиком" to "Посмотри на файл и предложи, какие ещё файлы нужны этому проекту (тесты, конфиг, точка входа). Дай код самых важных из них одним блоком ```."
     )
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, saved: Bundle?): View =
@@ -69,18 +74,30 @@ class CodeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         editor = view.findViewById(R.id.editor)
+        editorBox = view.findViewById(R.id.editor_box)
+        agentBox = view.findViewById(R.id.agent_box)
+        agentList = view.findViewById(R.id.agent_list)
+        agentEmpty = view.findViewById(R.id.agent_empty)
+        agentTitle = view.findViewById(R.id.agent_title)
+        editorTitle = view.findViewById(R.id.editor_title)
+        editorInfo = view.findViewById(R.id.editor_info)
         fileRow = view.findViewById(R.id.file_row)
         quickRow = view.findViewById(R.id.quick_row)
-        aiPanel = view.findViewById(R.id.ai_panel)
-        aiHead = view.findViewById(R.id.ai_head)
-        aiText = view.findViewById(R.id.ai_text)
-        aiScroll = view.findViewById(R.id.ai_scroll)
         aiPrompt = view.findViewById(R.id.ai_prompt)
         emptyView = view.findViewById(R.id.empty_code)
-        info = view.findViewById(R.id.editor_info)
-        btnApplySel = view.findViewById(R.id.btn_apply_sel)
-        btnApplyFile = view.findViewById(R.id.btn_apply_file)
         btnSend = view.findViewById(R.id.btn_ai_send)
+
+        adapter = AgentAdapter(
+            agentMsgs,
+            onApplySel = { pos -> applyCode(pos, true) },
+            onApplyFile = { pos -> applyCode(pos, false) },
+            onCopy = { pos -> agentMsgs.getOrNull(pos)?.let { requireContext().copyToClipboard("AI Pocket", it.text) } },
+            onLong = { pos, m -> agentMenu(pos, m) }
+        )
+        val lm = LinearLayoutManager(requireContext())
+        agentList.layoutManager = lm
+        agentList.adapter = adapter
+        agentList.setHasFixedSize(false)
 
         editor.applyStyle(Settings.codeFont(requireContext()), Settings.lineNumbers(requireContext()))
 
@@ -107,13 +124,16 @@ class CodeFragment : Fragment() {
         view.findViewById<View>(R.id.btn_outdent).setOnClickListener { indent(false) }
         view.findViewById<View>(R.id.btn_file_add).setOnClickListener { newFileDialog() }
         view.findViewById<View>(R.id.btn_file_more).setOnClickListener { filesMenu() }
-        view.findViewById<View>(R.id.btn_ai_close).setOnClickListener { hideAi() }
-        view.findViewById<View>(R.id.btn_ai_copy).setOnClickListener {
-            if (aiRaw.isNotBlank()) requireContext().copyToClipboard("AI Pocket", aiRaw)
-        }
         view.findViewById<View>(R.id.btn_ai_undo).setOnClickListener { undoApply() }
-        btnApplySel.setOnClickListener { applyCode(true) }
-        btnApplyFile.setOnClickListener { applyCode(false) }
+        view.findViewById<View>(R.id.btn_ai_clear).setOnClickListener { clearAgent() }
+        view.findViewById<View>(R.id.btn_expand_agent).setOnClickListener {
+            focus = if (focus == FOCUS_AGENT) FOCUS_SPLIT else FOCUS_AGENT
+            applyFocus()
+        }
+        view.findViewById<View>(R.id.btn_expand_editor).setOnClickListener {
+            focus = if (focus == FOCUS_EDITOR) FOCUS_SPLIT else FOCUS_EDITOR
+            applyFocus()
+        }
         btnSend.setOnClickListener { if (aiCall == null) ask(aiPrompt.text.toString()) else stopAi() }
 
         pickImport = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -123,11 +143,14 @@ class CodeFragment : Fragment() {
             if (uri != null) exportFile(uri)
         }
 
+        focus = Settings.codeFocus(requireContext())
+        applyFocus()
+
+        updateAgentTitle()
         runCatching { openFirstOrSample() }.onFailure { t ->
             if (isAdded) {
-                aiPanel.visibility = View.VISIBLE
-                aiHead.text = "Ошибка инициализации"
-                aiText.text = Crashes.dump(t)
+                agentMsgs.add(Msg("assistant", "⚠️ Не удалось открыть файлы: " + (t.message ?: "?"), failed = true))
+                adapter.notifyDataSetChanged()
             }
         }
     }
@@ -144,6 +167,7 @@ class CodeFragment : Fragment() {
         super.onResume()
         editor.applyStyle(Settings.codeFont(requireContext()), Settings.lineNumbers(requireContext()))
         editor.refreshColors(requireContext())
+        agentTitle.text = "Агент · " + Settings.model(requireContext())
         updateInfo()
     }
 
@@ -152,15 +176,23 @@ class CodeFragment : Fragment() {
         if (dirty) save(false)
     }
 
-    // ---------------- файлы ----------------
+    private fun applyFocus() {
+        Settings.setCodeFocus(requireContext(), focus)
+        agentBox.visibility = if (focus == FOCUS_EDITOR) View.GONE else View.VISIBLE
+        editorBox.visibility = if (focus == FOCUS_AGENT) View.GONE else View.VISIBLE
+        updateAgentTitle()
+    }
+
+    private fun posOf(m: Msg): Int = agentMsgs.indexOf(m)
+
+    // ---------------- файлы проекта ----------------
 
     private fun openFirstOrSample() {
         val ctx = requireContext()
         val files = CodeStore.list(ctx)
         rebuildFileRow(files)
         if (files.isEmpty()) {
-            if (Settings.lastCodeFile(ctx).isBlank()) createSample()
-            else openFile(Settings.lastCodeFile(ctx))
+            if (Settings.lastCodeFile(ctx).isBlank()) createSample() else openFile(Settings.lastCodeFile(ctx))
         } else {
             val last = Settings.lastCodeFile(ctx)
             openFile(if (last.isNotEmpty() && files.contains(last)) last else files[0])
@@ -170,7 +202,8 @@ class CodeFragment : Fragment() {
     private fun createSample() {
         val ctx = requireContext()
         val code = """
-            # Демо-файл. Кнопки внизу отправляют его ИИ: «Объяснить», «Найти баг», «Рефактор».
+            # Демо-файл AI Pocket. Кнопки снизу отправляют задачу агенту:
+            # «Объяснить», «Найти баг», «Рефактор» — правка появится кнопкой «Применить».
             import json
             from dataclasses import dataclass
 
@@ -192,7 +225,7 @@ class CodeFragment : Fragment() {
 
 
             if __name__ == "__main__":
-                demo = '[{"title": "собрать APK"}, {"title": "подключить TokenRouter", "done": true}]'
+                demo = '[{"title": "собрать APK"}, {"title": "ключ TokenRouter", "done": true}]'
                 print(summary(load_tasks(demo)))
         """.trimIndent() + "\n"
         CodeStore.write(ctx, "demo.py", code)
@@ -207,20 +240,16 @@ class CodeFragment : Fragment() {
             val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dp(30))
             lp.marginEnd = ctx.dp(6)
             tv.layoutParams = lp
-            tv.setBackgroundResource(if (name == current) R.drawable.bg_pill_active else R.drawable.bg_pill_soft)
+            val active = name == current
+            tv.setBackgroundResource(if (active) R.drawable.bg_pill_active else R.drawable.bg_pill_soft)
             tv.setPadding(ctx.dp(11), 0, ctx.dp(11), 0)
             tv.gravity = Gravity.CENTER_VERTICAL
             tv.isSingleLine = true
             tv.textSize = 12f
             tv.text = name.substringAfterLast('/')
             tv.contentDescription = name
-            tv.setTextColor(
-                ContextCompat.getColor(
-                    ctx,
-                    if (name == current) R.color.text_primary else R.color.text_secondary
-                )
-            )
-            tv.setTypeface(if (name == current) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
+            tv.setTextColor(ContextCompat.getColor(ctx, if (active) R.color.brand else R.color.text_secondary))
+            tv.setTypeface(if (active) Typeface.DEFAULT_BOLD else Typeface.DEFAULT)
             tv.setOnClickListener { if (name != current) openFile(name) }
             tv.setOnLongClickListener {
                 fileActions(name)
@@ -243,10 +272,7 @@ class CodeFragment : Fragment() {
         loading = false
         dirty = false
         undo.clear()
-        session.clear()
-        aiRaw = ""
-        pendingApply = ""
-        hideAi()
+        runCatching { agentList.scrollToPosition(0) }
         rebuildFileRow(CodeStore.list(ctx))
         updateInfo()
         runCatching { rehighlight.run() }
@@ -254,11 +280,10 @@ class CodeFragment : Fragment() {
 
     private fun save(showToast: Boolean) {
         if (current.isEmpty()) return
-        val ok = CodeStore.write(requireContext(), current, editor.text?.toString() ?: "")
+        val ok = CodeStore.write(requireContext(), current, editor.text?.toString().orEmpty())
         if (ok) {
             dirty = false
             updateInfo()
-            rebuildFileRow(CodeStore.list(requireContext()))
             if (showToast) requireContext().toast(getString(R.string.saved))
         } else if (showToast) {
             requireContext().toast("Не удалось сохранить")
@@ -268,7 +293,7 @@ class CodeFragment : Fragment() {
     private fun newFileDialog() {
         val ctx = requireContext()
         val edit = EditText(ctx)
-        edit.setText("main." + (if (current.isNotEmpty()) current.substringAfterLast('.', "txt") else "py"))
+        edit.setText("main." + if (current.isNotEmpty()) current.substringAfterLast('.', "txt") else "py")
         edit.setSingleLine()
         edit.setSelection(edit.text.length)
         AlertDialog.Builder(ctx)
@@ -295,12 +320,10 @@ class CodeFragment : Fragment() {
             .setPositiveButton(R.string.ok) { _, _ ->
                 val to = CodeStore.normalize(edit.text.toString())
                 val res = CodeStore.rename(ctx, name, to)
-                if (res == null) {
-                    ctx.toast("Не получилось переименовать")
-                } else if (name == current) {
-                    openFile(res)
-                } else {
-                    rebuildFileRow(CodeStore.list(ctx))
+                when {
+                    res == null -> ctx.toast("Не получилось переименовать")
+                    name == current -> openFile(res)
+                    else -> rebuildFileRow(CodeStore.list(ctx))
                 }
             }
             .show()
@@ -313,7 +336,7 @@ class CodeFragment : Fragment() {
             "📥 " + getString(R.string.import_file),
             "📤 " + getString(R.string.export_file),
             "🔢 Номера строк: " + if (Settings.lineNumbers(ctx)) "вкл" else "выкл",
-            "🔠 Шрифт: " + String.format(Locale.US, "%.0f", Settings.codeFont(ctx)) + " px",
+            "🔠 Шрифт кода: " + Settings.codeFont(ctx).toInt().toString() + "sp",
             "🗑 Очистить все файлы"
         )
         AlertDialog.Builder(ctx)
@@ -332,20 +355,18 @@ class CodeFragment : Fragment() {
                         Settings.setCodeFont(ctx, next)
                         editor.applyStyle(next, Settings.lineNumbers(ctx))
                     }
-                    5 -> {
-                        AlertDialog.Builder(ctx)
-                            .setMessage("Удалить все файлы проекта?")
-                            .setNegativeButton(R.string.cancel, null)
-                            .setPositiveButton(R.string.del) { _, _ ->
-                                CodeStore.wipe(ctx)
-                                current = ""
-                                loading = true
-                                editor.setText("")
-                                loading = false
-                                openFirstOrSample()
-                            }
-                            .show()
-                    }
+                    5 -> AlertDialog.Builder(ctx)
+                        .setMessage("Удалить все файлы проекта?")
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton(R.string.del) { _, _ ->
+                            CodeStore.wipe(ctx)
+                            current = ""
+                            loading = true
+                            editor.setText("")
+                            loading = false
+                            openFirstOrSample()
+                        }
+                        .show()
                 }
             }
             .show()
@@ -363,9 +384,7 @@ class CodeFragment : Fragment() {
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> renameDialog(name)
-                    1 -> {
-                        saveTo?.launch(name.substringAfterLast('/'))
-                    }
+                    1 -> saveTo?.launch(name.substringAfterLast('/'))
                     2 -> {
                         CodeStore.delete(ctx, name)
                         if (name == current) openFirstOrSample() else rebuildFileRow(CodeStore.list(ctx))
@@ -401,8 +420,7 @@ class CodeFragment : Fragment() {
                 message = t.message ?: "Не удалось импортировать"
             }
             Bg.ui {
-                val c = context
-                if (c == null) return@ui
+                val c = context ?: return@ui
                 if (opened.isNotEmpty()) {
                     openFile(opened)
                     c.toast("Импортировано: $opened")
@@ -438,17 +456,16 @@ class CodeFragment : Fragment() {
     // ---------------- редактор ----------------
 
     private fun indent(plus: Boolean) {
-        val e = editor.text ?: return
+        val e: Editable = editor.text ?: return
+        val str = e.toString()
         val start = editor.selectionStart
         val end = editor.selectionEnd
-        val str = e.toString()
         val anchor = if (start == end) (start - 1).coerceAtLeast(0) else start
         val from = str.lastIndexOf('\n', anchor) + 1
         var to = if (start == end) str.indexOf('\n', end).let { if (it < 0) str.length else it } else end
         if (to < from) to = from
         if (to > str.length) to = str.length
-        val block = str.substring(from, to)
-        val lines = block.split("\n")
+        val lines = str.substring(from, to).split("\n")
         val sb = StringBuilder()
         for ((i, line) in lines.withIndex()) {
             if (i > 0) sb.append('\n')
@@ -456,7 +473,11 @@ class CodeFragment : Fragment() {
                 if (plus) {
                     if (line.isBlank()) line else "    $line"
                 } else {
-                    if (line.startsWith("    ")) line.substring(4) else if (line.startsWith("\t")) line.substring(1) else line
+                    when {
+                        line.startsWith("    ") -> line.substring(4)
+                        line.startsWith("\t") -> line.substring(1)
+                        else -> line
+                    }
                 }
             )
         }
@@ -467,7 +488,7 @@ class CodeFragment : Fragment() {
         dirty = true
         updateInfo()
         editor.removeCallbacks(rehighlight)
-        editor.postDelayed(rehighlight, 50)
+        editor.postDelayed(rehighlight, 60)
     }
 
     private fun updateInfo() {
@@ -477,12 +498,14 @@ class CodeFragment : Fragment() {
         val before = text.substring(0, pos)
         val line = before.count { it == '\n' } + 1
         val col = pos - (before.lastIndexOf('\n') + 1) + 1
-        val sb = StringBuilder()
-        if (current.isNotEmpty()) sb.append(current).append("  ·  ")
-        sb.append(lines).append(" строк  ·  ").append(line).append(":").append(col)
-        sb.append("  ·  ").append(text.length).append(" симв.")
-        sb.append("  ·  ").append(if (dirty) "не сохранено ●" else "сохранено")
-        info.text = sb.toString()
+        editorTitle.text = if (current.isEmpty()) getString(R.string.editor) else current
+        editorInfo.text = lines.toString() + " строк · " + line + ":" + col + " · " + text.length + " симв. · " +
+            if (dirty) "не сохранено" else "сохранено"
+        val has = editor.selectionEnd > editor.selectionStart
+        if (has != adapter.hasSelection) {
+            adapter.hasSelection = has
+            adapter.notifyDataSetChanged()
+        }
     }
 
     private fun buildQuickActions() {
@@ -497,10 +520,9 @@ class CodeFragment : Fragment() {
             tv.setPadding(ctx.dp(12), 0, ctx.dp(12), 0)
             tv.gravity = Gravity.CENTER_VERTICAL
             tv.isSingleLine = true
-            tv.textSize = 12.5f
+            tv.textSize = 12f
             tv.text = label
             tv.setTextColor(ContextCompat.getColor(ctx, R.color.brand))
-            tv.setTypeface(Typeface.DEFAULT_BOLD)
             tv.setOnClickListener {
                 aiPrompt.setText(instruction)
                 ask(instruction)
@@ -509,64 +531,102 @@ class CodeFragment : Fragment() {
         }
     }
 
-    // ---------------- ИИ ----------------
+    // ---------------- агент ----------------
+
+    private fun updateAgentTitle() {
+        agentTitle.text = when {
+            aiCall != null -> "Агент · генерирует…"
+            agentMsgs.isEmpty() -> "Агент · " + Settings.model(requireContext())
+            else -> "Агент · " + agentMsgs.size + " реплик"
+        }
+        agentEmpty.visibility = if (agentMsgs.isEmpty()) View.VISIBLE else View.GONE
+    }
 
     private fun stopAi() {
         aiCall?.cancel()
         aiCall = null
-        aiHead.text = "Остановлено"
+        adapter.streamingIndex = -1
+        adapter.notifyDataSetChanged()
         setSendIcon(false)
-        updateApplyButtons()
+        updateAgentTitle()
     }
 
-    private fun hideAi() {
-        aiPanel.visibility = View.GONE
-        updateApplyButtons()
+    private fun clearAgent() {
+        if (agentMsgs.isEmpty()) return
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.clear_agent)
+            .setMessage("Очистить переписку с агентом? Файлы не тронем.")
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                stopAi()
+                agentMsgs.clear()
+                adapter.notifyDataSetChanged()
+                updateAgentTitle()
+            }
+            .show()
+    }
+
+    private fun agentMenu(pos: Int, m: Msg) {
+        val ctx = requireContext()
+        if (pos !in agentMsgs.indices) return
+        val opts = ArrayList<Pair<String, () -> Unit>>()
+        if (m.text.isNotBlank()) opts.add("Скопировать" to { ctx.copyToClipboard("AI Pocket", m.text) })
+        if (m.code.isNotBlank()) opts.add("Применить в файл" to { applyCode(pos, false) })
+        if (m.code.isNotBlank()) opts.add("Скопировать только код" to { ctx.copyToClipboard("AI Pocket", m.code) })
+        opts.add("Удалить реплику" to {
+            agentMsgs.removeAt(pos)
+            adapter.notifyItemRemoved(pos)
+            adapter.notifyDataSetChanged()
+            updateAgentTitle()
+        })
+        AlertDialog.Builder(ctx)
+            .setTitle(if (m.isUser) "ты · " + formatTime(m.ts) else "агент · " + formatTime(m.ts))
+            .setItems(opts.map { it.first }.toTypedArray()) { _, which -> opts[which].second() }
+            .show()
     }
 
     private fun setSendIcon(busy: Boolean) {
-        btnSend.setBackgroundResource(R.drawable.bg_send)
-        (btnSend as? android.widget.ImageView)?.setImageResource(if (busy) R.drawable.ic_stop else R.drawable.ic_send)
-    }
-
-    private fun updateApplyButtons() {
-        val enabled = pendingApply.isNotBlank()
-        btnApplyFile.isEnabled = enabled
-        btnApplySel.isEnabled = enabled && editor.selectionEnd > editor.selectionStart
-        btnApplyFile.alpha = if (enabled) 1f else 0.45f
-        btnApplySel.alpha = if (enabled && editor.selectionEnd > editor.selectionStart) 1f else 0.45f
+        btnSend.setImageResource(if (busy) R.drawable.ic_stop else R.drawable.ic_send)
+        btnSend.alpha = if (busy) 0.75f else 1f
+        updateAgentTitle()
     }
 
     private fun ask(instructionRaw: String) {
         val ctx = requireContext()
         val instruction = instructionRaw.trim()
-        if (current.isEmpty()) {
-            ctx.toast("Сначала открой или создай файл")
-            return
+        when {
+            current.isEmpty() -> {
+                ctx.toast("Сначала открой или создай файл")
+                return
+            }
+            instruction.isEmpty() -> {
+                ctx.toast("Напиши, что сделать с кодом")
+                return
+            }
+            aiCall != null -> {
+                ctx.toast("Дождись ответа или нажми «стоп»")
+                return
+            }
         }
-        if (instruction.isEmpty()) {
-            ctx.toast("Напиши, что сделать с кодом")
-            return
-        }
-        if (aiCall != null) {
-            ctx.toast("Дождись ответа или нажми «стоп»")
-            return
-        }
-        if (Settings.baseUrl(ctx).isBlank() || (Settings.keyRequired(ctx) && Settings.apiKey(ctx).isBlank())) {
-            aiPanel.visibility = View.VISIBLE
-            aiHead.text = "Нужна настройка"
-            aiText.text = "Открой ⚙ Настройки → выбери провайдера (TokenRouter), вставь API-ключ и укажи модель."
+        if (Settings.baseUrl(ctx).isBlank() || (Settings.keyRequired(ctx) && Settings.apiKey(ctx).isBlank()) ||
+            Settings.model(ctx).isBlank()
+        ) {
+            agentMsgs.add(Msg("assistant", "Нужна настройка: ⚙ → провайдер TokenRouter, API-ключ и модель.", failed = true))
+            adapter.notifyItemInserted(agentMsgs.size - 1)
+            updateAgentTitle()
             return
         }
         if (dirty) save(false)
+        if (focus == FOCUS_EDITOR) {
+            focus = FOCUS_SPLIT
+            applyFocus()
+        }
 
         val content = editor.text?.toString().orEmpty()
         val lang = Attach.langOf(current)
-        val userText = buildString {
+        val prompt = buildString {
             append("Файл «").append(current).append("» (язык: ").append(lang).append(")\n")
-            append("```").append(lang).append('\n')
-            append(trimForPrompt(content))
-            append("\n```\n")
+            append("```").append(lang).append('\n').append(trimForPrompt(content)).append("\n```\n")
             val s = editor.selectionStart
             val e = editor.selectionEnd
             if (e > s) {
@@ -579,10 +639,30 @@ class CodeFragment : Fragment() {
             append("\nЗадача: ").append(instruction)
         }
 
-        val messages = JSONArray()
-        messages.put(msgJson("system", Settings.codeSystem(ctx)))
-        for (m in session.takeLast(6)) messages.put(msgJson(m.role, m.text))
-        messages.put(msgJson("user", userText))
+        val history = ArrayList<Pair<String, String>>()
+        var added = 0
+        for (old in agentMsgs.asReversed()) {
+            if (added >= 10) break
+            if (old.text.isBlank()) continue
+            val text = if (old.isUser) old.apiText.ifBlank { old.text } else old.text
+            history.add(0, (if (old.isUser) "user" else "assistant") to text)
+            added++
+        }
+        val ordered = JSONArray()
+        ordered.put(msgJson("system", Settings.codeSystem(ctx)))
+        for ((role, text) in history) ordered.put(msgJson(role, text))
+        ordered.put(msgJson("user", prompt))
+
+        val userMsg = Msg("user", instruction, System.currentTimeMillis(), apiText = prompt)
+        val aiMsg = Msg("assistant", "", System.currentTimeMillis())
+        agentMsgs.add(userMsg)
+        agentMsgs.add(aiMsg)
+        val pos = agentMsgs.size - 1
+        adapter.notifyItemRangeInserted(pos - 1, 2)
+        adapter.streamingIndex = pos
+        aiPrompt.setText("")
+        setSendIcon(true)
+        updateInfo()
 
         val opts = Api.Options(
             Settings.baseUrl(ctx),
@@ -592,56 +672,44 @@ class CodeFragment : Fragment() {
             Settings.maxTokens(ctx),
             Settings.stream(ctx)
         )
-
-        session.add(Msg("user", "🛠 " + instruction + "  (" + current + ")", System.currentTimeMillis()))
-        aiPanel.visibility = View.VISIBLE
-        aiHead.text = if (Settings.stream(ctx)) "Генерация…" else "ИИ думает…"
-        aiRaw = ""
-        pendingApply = ""
-        aiText.text = ""
-        updateApplyButtons()
-        setSendIcon(true)
-
-        val api = Api()
-        aiCall = api.send(opts, messages, object : Api.Callback {
+        aiCall = Api().send(opts, ordered, object : Api.Callback {
             override fun onDelta(delta: String) {
                 if (!isAdded) return
-                aiRaw += delta
-                aiText.text = MarkdownLite.render(requireContext(), aiRaw + " ▌")
-                aiScroll.post { aiScroll.fullScroll(View.FOCUS_DOWN) }
+                aiMsg.text += delta
+                val at = posOf(aiMsg)
+                if (at < 0) return
+                adapter.streamingIndex = at
+                adapter.notifyItemChanged(at)
+                agentList.scrollToPosition(at)
             }
 
             override fun onDone(fullText: String) {
-                if (!isAdded) {
-                    aiCall = null
-                    return
-                }
+                if (!isAdded) return
                 aiCall = null
-                aiRaw = fullText
-                pendingApply = extractCode(fullText)
-                aiText.text = MarkdownLite.render(requireContext(), fullText)
-                aiHead.text = if (fullText.isBlank()) "Пустой ответ" else "Ответ ИИ · " + Settings.model(requireContext())
-                session.add(Msg("assistant", fullText, System.currentTimeMillis()))
+                adapter.streamingIndex = -1
+                aiMsg.text = fullText.ifBlank { "(пустой ответ — попробуй другую модель)" }
+                aiMsg.code = extractCode(fullText)
+                aiMsg.failed = fullText.isBlank()
                 setSendIcon(false)
-                updateApplyButtons()
-                if (pendingApply.isNotBlank()) requireContext().toast("Есть код — жми «Применить»")
+                val at = posOf(aiMsg)
+                if (at >= 0) adapter.notifyItemChanged(at)
+                updateAgentTitle()
+                if (aiMsg.code.isNotBlank()) ctx.toast("Есть правка — жми «Применить»")
             }
 
             override fun onError(message: String, partialText: String) {
-                if (!isAdded) {
-                    aiCall = null
-                    return
-                }
+                if (!isAdded) return
                 aiCall = null
-                aiRaw = (if (partialText.isBlank()) "" else partialText + "\n\n") + "⚠️ " + message
-                pendingApply = extractCode(partialText)
-                aiText.text = MarkdownLite.render(requireContext(), aiRaw)
-                aiHead.text = "Ошибка"
+                adapter.streamingIndex = -1
+                aiMsg.text = (if (partialText.isBlank()) "" else partialText + "\n\n") + "⚠️ " + message
+                aiMsg.code = extractCode(partialText)
+                aiMsg.failed = true
                 setSendIcon(false)
-                updateApplyButtons()
+                val at = posOf(aiMsg)
+                if (at >= 0) adapter.notifyItemChanged(at)
+                updateAgentTitle()
             }
         })
-        updateInfo()
     }
 
     private fun msgJson(role: String, content: String): JSONObject {
@@ -656,7 +724,8 @@ class CodeFragment : Fragment() {
         if (content.length <= cap) return content
         val head = content.substring(0, (cap * 0.65).toInt())
         val tail = content.substring(content.length - (cap * 0.3).toInt())
-        return head + "\n\n…(середина файла пропущена, " + (content.length - head.length - tail.length) + " символов)…\n\n" + tail
+        return head + "\n\n…(середина файла пропущена, " + (content.length - head.length - tail.length) +
+            " символов)…\n\n" + tail
     }
 
     private fun extractCode(raw: String): String {
@@ -673,19 +742,20 @@ class CodeFragment : Fragment() {
             blocks.add(raw.substring(nl + 1, close).trim('\n'))
             i = close + 3
         }
-        if (blocks.isNotEmpty()) return blocks.maxByOrNull { it.length }?.trimEnd() ?: ""
-        // иногда модель отвечает просто кодом без обёртки
+        if (blocks.isNotEmpty()) return (blocks.maxByOrNull { it.length } ?: "").trimEnd()
         val plain = raw.trim()
         val looksCode = plain.lines().size > 2 && !plain.contains("```") &&
             (Regex("[=;{}()]").containsMatchIn(plain) || plain.startsWith("#!"))
         return if (looksCode) plain else ""
     }
 
-    private fun applyCode(toSelection: Boolean) {
+    private fun applyCode(pos: Int, toSelection: Boolean) {
         val ctx = requireContext()
-        val code = pendingApply
+        if (pos !in agentMsgs.indices) return
+        val m = agentMsgs[pos]
+        val code = m.code
         if (code.isBlank()) {
-            ctx.toast("В ответе ИИ не нашлось блока с кодом")
+            ctx.toast("В этом ответе нет блока с кодом")
             return
         }
         val e: Editable = editor.text ?: return
@@ -698,13 +768,15 @@ class CodeFragment : Fragment() {
             e.replace(selFrom, selTo, code)
             loading = false
             editor.setSelection((selFrom + code.length).coerceAtMost(e.length))
+            m.applied = true
+            adapter.notifyItemChanged(pos)
             afterApply("Код вставлен в выделение")
         } else {
             AlertDialog.Builder(ctx)
                 .setTitle(R.string.apply_file)
                 .setMessage(
                     "Заменить весь файл?\nСтрок: " + before.lines().size + " → " + code.lines().size +
-                        "\n(отменить — кнопка ↶ над ответом)"
+                        "\nОткат — кнопка ↶ в шапке агента."
                 )
                 .setNegativeButton(R.string.cancel, null)
                 .setPositiveButton(R.string.apply) { _, _ ->
@@ -713,6 +785,8 @@ class CodeFragment : Fragment() {
                     editor.setText(code + "\n")
                     editor.setSelection(0)
                     loading = false
+                    m.applied = true
+                    adapter.notifyItemChanged(pos)
                     afterApply("Файл обновлён")
                 }
                 .show()
@@ -724,8 +798,12 @@ class CodeFragment : Fragment() {
         save(true)
         requireContext().toast(msg)
         editor.removeCallbacks(rehighlight)
-        editor.postDelayed(rehighlight, 30)
+        editor.postDelayed(rehighlight, 40)
         updateInfo()
+        if (focus == FOCUS_AGENT) {
+            focus = FOCUS_SPLIT
+            applyFocus()
+        }
     }
 
     private fun undoApply() {
@@ -739,9 +817,11 @@ class CodeFragment : Fragment() {
         loading = false
         dirty = true
         save(true)
+        for (m in agentMsgs) m.applied = false
+        adapter.notifyDataSetChanged()
         requireContext().toast("Вернул предыдущую версию")
         editor.removeCallbacks(rehighlight)
-        editor.postDelayed(rehighlight, 30)
+        editor.postDelayed(rehighlight, 40)
         updateInfo()
     }
 
@@ -751,5 +831,11 @@ class CodeFragment : Fragment() {
         wrap.setPadding(ctx.dp(18), ctx.dp(8), ctx.dp(18), 0)
         wrap.addView(v, LinearLayout.LayoutParams(-1, -2))
         return wrap
+    }
+
+    companion object {
+        private const val FOCUS_SPLIT = 0
+        private const val FOCUS_EDITOR = 1
+        private const val FOCUS_AGENT = 2
     }
 }

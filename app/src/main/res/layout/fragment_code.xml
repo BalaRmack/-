@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/editor_bg"
+    android:background="@color/bg_screen"
     android:orientation="vertical">
 
     <LinearLayout
@@ -13,13 +13,13 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="10dp"
-        android:paddingEnd="5dp">
+        android:paddingEnd="4dp">
 
         <TextView
+            style="@style/MiniLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/files"
-            style="@style/MiniLabel"
             android:textStyle="bold" />
 
         <HorizontalScrollView
@@ -43,16 +43,16 @@
         <ImageButton
             android:id="@+id/btn_file_add"
             style="@style/RowBtn"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:contentDescription="@string/new_file"
             android:src="@drawable/ic_add" />
 
         <ImageButton
             android:id="@+id/btn_file_more"
             style="@style/RowBtn"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:contentDescription="@string/files"
             android:src="@drawable/ic_more" />
     </LinearLayout>
@@ -62,11 +62,183 @@
         android:layout_height="1dp"
         android:background="@color/divider" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="34dp"
+        android:background="@color/bg_surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp">
+
+        <TextView
+            android:id="@+id/agent_title"
+            style="@style/MiniLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:singleLine="true"
+            android:text="@string/agent"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btn_ai_undo"
+            style="@style/RowBtn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:padding="5dp"
+            android:contentDescription="@string/undo_all"
+            android:src="@drawable/ic_history" />
+
+        <ImageButton
+            android:id="@+id/btn_ai_clear"
+            style="@style/RowBtn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:padding="5dp"
+            android:contentDescription="@string/clear_agent"
+            android:src="@drawable/ic_trash" />
+
+        <ImageButton
+            android:id="@+id/btn_expand_agent"
+            style="@style/RowBtn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:padding="5dp"
+            android:contentDescription="@string/expand"
+            android:src="@drawable/ic_expand" />
+    </LinearLayout>
+
     <FrameLayout
+        android:id="@+id/agent_box"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/agent_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/bg_screen"
+            android:clipToPadding="false"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:scrollbars="vertical" />
+
+        <TextView
+            android:id="@+id/agent_empty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:alpha="0.8"
+            android:gravity="center"
+            android:paddingStart="30dp"
+            android:paddingTop="18dp"
+            android:paddingEnd="30dp"
+            android:paddingBottom="18dp"
+            android:text="@string/agent_empty"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:background="@color/bg_surface"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="10dp"
+        android:paddingEnd="4dp">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/editor_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:text="@string/editor"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/editor_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="-2dp"
+                android:ellipsize="middle"
+                android:singleLine="true"
+                android:text="—"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btn_indent"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_pill_soft"
+            android:gravity="center"
+            android:minWidth="38dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="⇤"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/btn_outdent"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_pill_soft"
+            android:gravity="center"
+            android:minWidth="38dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="⇥"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
+
+        <ImageButton
+            android:id="@+id/btn_save"
+            style="@style/RowBtn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:padding="5dp"
+            android:contentDescription="@string/save"
+            android:src="@drawable/ic_save" />
+
+        <ImageButton
+            android:id="@+id/btn_expand_editor"
+            style="@style/RowBtn"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:padding="5dp"
+            android:contentDescription="@string/expand"
+            android:src="@drawable/ic_expand" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/editor_box"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:minHeight="150dp">
+        android:background="@color/editor_bg"
+        android:minHeight="120dp">
 
         <ScrollView
             android:id="@+id/editor_scroll"
@@ -88,11 +260,10 @@
                     android:layout_height="wrap_content"
                     android:background="@null"
                     android:gravity="top|start"
-                    android:minWidth="260dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="72dp"
+                    android:minWidth="240dp"
+                    android:paddingTop="7dp"
+                    android:paddingBottom="60dp"
                     android:textColor="@color/text_primary"
-                    android:textCursorDrawable="@null"
                     android:textSize="13sp" />
             </HorizontalScrollView>
         </ScrollView>
@@ -105,69 +276,17 @@
             android:alpha="0.8"
             android:drawablePadding="8dp"
             android:gravity="center"
-            android:padding="26dp"
+            android:padding="22dp"
             android:text="@string/empty_code"
             android:textColor="@color/text_secondary"
-            android:textSize="14sp"
+            android:textSize="13sp"
             app:drawableTopCompat="@drawable/ic_file" />
     </FrameLayout>
 
-    <LinearLayout
+    <View
         android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:background="@color/bg_surface"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingEnd="6dp">
-
-        <TextView
-            android:id="@+id/editor_info"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:ellipsize="middle"
-            android:singleLine="true"
-            android:text="—"
-            android:textColor="@color/text_secondary"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/btn_indent"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_pill_soft"
-            android:gravity="center"
-            android:minWidth="40dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="⇤"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
-
-        <TextView
-            android:id="@+id/btn_outdent"
-            android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="4dp"
-            android:background="@drawable/bg_pill_soft"
-            android:gravity="center"
-            android:minWidth="40dp"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:text="⇥"
-            android:textColor="@color/text_primary"
-            android:textSize="15sp" />
-
-        <ImageButton
-            android:id="@+id/btn_save"
-            style="@style/RowBtn"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:contentDescription="@string/save"
-            android:src="@drawable/ic_save" />
-    </LinearLayout>
+        android:layout_height="1dp"
+        android:background="@color/divider" />
 
     <HorizontalScrollView
         android:layout_width="match_parent"
@@ -182,137 +301,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingTop="2dp"
-            android:paddingBottom="8dp" />
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp" />
     </HorizontalScrollView>
-
-    <LinearLayout
-        android:id="@+id/ai_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/bg_surface"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/divider" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="4dp">
-
-            <TextView
-                android:id="@+id/ai_head"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:text="@string/ai_answer"
-                style="@style/MiniLabel"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/btn_ai_copy"
-                style="@style/RowBtn"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:padding="6dp"
-                android:contentDescription="@string/copy"
-                android:src="@drawable/ic_copy" />
-
-            <ImageButton
-                android:id="@+id/btn_ai_undo"
-                style="@style/RowBtn"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:padding="6dp"
-                android:contentDescription="@string/undo"
-                android:src="@drawable/ic_history" />
-
-            <ImageButton
-                android:id="@+id/btn_ai_close"
-                style="@style/RowBtn"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:padding="6dp"
-                android:contentDescription="@string/close"
-                android:src="@drawable/ic_close" />
-        </LinearLayout>
-
-        <ScrollView
-            android:id="@+id/ai_scroll"
-            android:layout_width="match_parent"
-            android:layout_height="150dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
-            android:background="@drawable/bg_card"
-            android:overScrollMode="never"
-            android:padding="11dp"
-            android:scrollbars="vertical">
-
-            <TextView
-                android:id="@+id/ai_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:lineSpacingExtra="3dp"
-                android:textColor="@color/text_primary"
-                android:textIsSelectable="true"
-                android:textSize="13sp" />
-        </ScrollView>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="10dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="10dp"
-            android:paddingBottom="6dp">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_apply_sel"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:text="@string/apply_selection"
-                android:textSize="12sp"
-                app:cornerRadius="12dp"
-                app:iconSize="16dp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_apply_file"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:text="@string/apply_file"
-                android:textSize="12sp"
-                app:cornerRadius="12dp"
-                app:iconSize="16dp" />
-        </LinearLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/divider" />
-    </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -321,9 +312,9 @@
         android:gravity="bottom"
         android:orientation="horizontal"
         android:paddingStart="10dp"
-        android:paddingTop="4dp"
+        android:paddingTop="2dp"
         android:paddingEnd="10dp"
-        android:paddingBottom="10dp">
+        android:paddingBottom="8dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -347,21 +338,21 @@
                 android:importantForAutofill="no"
                 android:inputType="textCapSentences|textMultiLine"
                 android:maxLines="4"
-                android:minHeight="40dp"
-                android:paddingTop="9dp"
-                android:paddingBottom="9dp"
+                android:minHeight="38dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_secondary"
                 android:textSize="14sp" />
 
             <ImageButton
                 android:id="@+id/btn_ai_send"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_marginBottom="1dp"
                 android:background="@drawable/bg_send"
                 android:contentDescription="@string/send"
-                android:padding="9dp"
+                android:padding="8dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_send"
                 app:tint="@color/white" />
