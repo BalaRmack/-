@@ -1,0 +1,83 @@
+name: android-ci
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore:
+      - "dist/**"
+      - "README.md"
+      - "index.html"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Собрать debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Точные версии platform/build-tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: Assemble debug APK
+        run: chmod +x gradlew && ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Проверка, что APK на месте
+        run: |
+          ls -l app/build/outputs/apk/debug/
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump badging "$APK" | head -20 || true
+          du -h "$APK"
+
+      - name: Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-pocket-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Положить APK в репозиторий (dist/) и в Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          mkdir -p dist
+          cp "$APK" dist/ai-pocket-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f dist/ai-pocket-debug.apk
+          git commit -m "build: AI Pocket debug APK" -m "[skip ci]" || echo "нет изменений для коммита"
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
+          git push origin "HEAD:$GITHUB_REF_NAME" || echo "push apk пропущен"
+
+          TAG="apk-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" "$APK#AI-Pocket-debug.apk" \
+            --title "AI Pocket · $TAG" \
+            --notes "Сборка из \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}). Установка: скачать APK → разрешить установку из неизвестных источников → открыть файл. Ключ TokenRouter вводится в ⚙ настройках приложения." \
+            || echo "релиз не создан"

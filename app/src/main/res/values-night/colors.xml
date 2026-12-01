@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#B7A6FF</color>
+    <color name="brand_container">#3A2F78</color>
+    <color name="accent">#4ED8C0</color>
+
+    <color name="bg_screen">#131317</color>
+    <color name="bg_surface">#1C1C22</color>
+    <color name="bg_elevated">#24242C</color>
+    <color name="bg_field">#242430</color>
+
+    <color name="text_primary">#ECECF2</color>
+    <color name="text_secondary">#A5A5B4</color>
+    <color name="divider">#33333D</color>
+
+    <color name="bubble_user">#3A2F78</color>
+    <color name="bubble_user_text">#EDEAFF</color>
+    <color name="bubble_ai">#1C1C22</color>
+    <color name="bubble_ai_stroke">#33333D</color>
+    <color name="code_block_bg">#0E0E12</color>
+
+    <color name="editor_bg">#101014</color>
+    <color name="editor_gutter">#16161C</color>
+    <color name="editor_gutter_text">#5E5E6C</color>
+    <color name="editor_caret">#B7A6FF</color>
+
+    <color name="syn_keyword">#C9A6FF</color>
+    <color name="syn_string">#8BE09B</color>
+    <color name="syn_comment">#6C6C7A</color>
+    <color name="syn_number">#8FC7FF</color>
+    <color name="syn_func">#FFCB7F</color>
+    <color name="syn_type">#7FD8F0</color>
+
+    <color name="error">#FFB4AB</color>
+    <color name="ok">#7BE0A0</color>
+</resources>

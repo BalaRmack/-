@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AI Pocket</string>
+    <string name="tab_chat">Чат</string>
+    <string name="tab_code">Режим кода</string>
+    <string name="settings">Настройки</string>
+
+    <string name="hint_message">Сообщение…</string>
+    <string name="hint_prompt">Что сделать с кодом?</string>
+    <string name="attach">Прикрепить файл или фото</string>
+    <string name="send">Отправить</string>
+    <string name="stop">Стоп</string>
+    <string name="new_chat">Новый чат</string>
+    <string name="chat_history">История чатов</string>
+    <string name="clear_chat">Очистить чат</string>
+    <string name="empty_chat">Ни одного сообщения.\nСпроси что-нибудь у ИИ 👋</string>
+    <string name="empty_code">Открой файл из списка выше или создай новый.</string>
+
+    <string name="copy">Скопировать</string>
+    <string name="retry">Повторить</string>
+    <string name="del">Удалить</string>
+    <string name="save">Сохранить</string>
+    <string name="saved">Сохранено</string>
+    <string name="apply">Применить</string>
+    <string name="apply_selection">Применить к выделенному</string>
+    <string name="apply_file">Заменить файл</string>
+    <string name="undo">Отменить</string>
+    <string name="close">Закрыть</string>
+    <string name="cancel">Отмена</string>
+    <string name="ok">ОК</string>
+    <string name="create">Создать</string>
+
+    <string name="new_file">Новый файл</string>
+    <string name="import_file">Импорт с устройства</string>
+    <string name="export_file">Экспорт файла</string>
+    <string name="rename_file">Переименовать</string>
+    <string name="delete_file">Удалить файл</string>
+    <string name="files">Файлы</string>
+    <string name="ai_answer">Ответ ИИ</string>
+    <string name="indent">⇥</string>
+    <string name="outdent">⇤</string>
+
+    <string name="act_explain">Объяснить</string>
+    <string name="act_debug">Найти баг</string>
+    <string name="act_refactor">Рефактор</string>
+    <string name="act_tests">Тесты</string>
+    <string name="act_comment">Комментарии</string>
+    <string name="act_optimize">Оптимизировать</string>
+
+    <string name="provider">Провайдер</string>
+    <string name="api_key">API-ключ</string>
+    <string name="base_url">Base URL</string>
+    <string name="model">Модель</string>
+    <string name="load_models">Загрузить модели</string>
+    <string name="test_conn">Проверить связь</string>
+    <string name="temperature">Температура</string>
+    <string name="max_tokens">Максимум токенов ответа</string>
+    <string name="streaming">Потоковый вывод (SSE)</string>
+    <string name="system_prompt">Системный промпт чата</string>
+    <string name="code_prompt">Системный промпт для кода</string>
+    <string name="appearance">Внешний вид</string>
+    <string name="theme">Тема</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="font_size">Размер шрифта кода</string>
+    <string name="data">Данные</string>
+    <string name="wipe">Удалить все чаты и файлы</string>
+    <string name="start_tab">Открывать вкладку</string>
+    <string name="back">Назад</string>
+</resources>
