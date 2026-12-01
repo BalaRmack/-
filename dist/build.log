@@ -79,11 +79,11 @@ You can resolve this warning in Android Studio via `Refactor` > `Migrate BuildCo
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:processDebugManifestForPackage
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
@@ -117,11 +117,11 @@ w: file:///home/runner/work/-/-/app/src/main/java/com/aipocket/app/MarkdownLite.
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
 
-BUILD SUCCESSFUL in 1m 14s
+BUILD SUCCESSFUL in 1m 42s
 37 actionable tasks: 37 executed
 total 5956
--rw-r--r-- 1 runner runner 6092343 Dec  1 08:06 app-debug.apk
--rw-r--r-- 1 runner runner     406 Dec  1 08:06 output-metadata.json
+-rw-r--r-- 1 runner runner 6092370 Dec  1 08:08 app-debug.apk
+-rw-r--r-- 1 runner runner     406 Dec  1 08:08 output-metadata.json
 package: name='com.aipocket.app' versionCode='1' versionName='1.0.0-debug' platformBuildVersionName='14' platformBuildVersionCode='34' compileSdkVersion='34' compileSdkVersionCodename='14'
 sdkVersion:'24'
 targetSdkVersion:'34'
