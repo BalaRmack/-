@@ -2,7 +2,6 @@ package com.aipocket.app
 
 import android.content.Context
 import android.os.Build
-import android.text.format.DateFormat
 import androidx.appcompat.app.AlertDialog
 import java.io.File
 import java.io.PrintWriter
@@ -28,7 +27,7 @@ object Crashes {
                 sb.append("устройство: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 sb.append(" · Android ").append(Build.VERSION.RELEASE)
                 sb.append(" (api ").append(Build.VERSION.SDK_INT).append(")\n")
-                sb.append("время: ").append(DateFormat.getDateTimeInstance().format(Date())).append('\n')
+                sb.append("время: ").append(java.text.DateFormat.getDateTimeInstance().format(Date())).append('\n')
                 sb.append("поток: ").append(thread.name).append("\n\n")
                 sb.append(dump(error))
                 File(app.filesDir, FILE).writeText(sb.take(MAX).toString())

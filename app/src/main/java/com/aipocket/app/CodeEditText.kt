@@ -115,7 +115,8 @@ class CodeEditText @JvmOverloads constructor(
 
     private fun drawGutter(canvas: Canvas) {
         val layout = layout ?: return
-        val len = if (text == null) 0 else text.length
+        val body = text
+        val len = if (body == null) 0 else body.length
         canvas.save()
         canvas.translate(scrollX.toFloat(), 0f)
         canvas.drawRect(0f, 0f, gutterW, height.toFloat(), bgPaint)
@@ -128,7 +129,7 @@ class CodeEditText @JvmOverloads constructor(
         val right = gutterW - context.dp(9f)
         // моноширинный: ширина всех номеров одинакова, считаем один раз
         val labelW = numPaint.measureText("0") * gutterDigits
-        val t = text!!
+        val t = body!!
         var lineStart = 0
         var number = 1
         while (lineStart <= len && number <= 4000) {
