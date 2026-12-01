@@ -71,7 +71,7 @@
         app:tabIconTint="@color/tab_item_tint"
         app:tabInlineLabel="true"
         app:tabIndicator="@drawable/tab_indicator_pill"
-        app:tabIndicatorColor="@null"
+        app:tabIndicatorColor="@color/brand_container"
         app:tabIndicatorFullWidth="true"
         app:tabIndicatorGravity="center"
         app:tabIndicatorHeight="40dp"
