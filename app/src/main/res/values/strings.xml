@@ -76,4 +76,27 @@
     <string name="agent_empty">Опиши задачу — агент прочитает файл и предложит патч. Кнопка «Применить» будет под каждым ответом с кодом.</string>
     <string name="applied">применено ✓</string>
     <string name="undo_all">Отменить правку</string>
+    <string name="hint_agent">Задача для агента: файлы, проект, поиск…</string>
+    <string name="agent_tab_title">Новая задача для агента</string>
+    <string name="agent_files">Файлы проекта</string>
+    <string name="agent_open">открыть</string>
+    <string name="agent_attach">файл, фото или zip-архив</string>
+    <string name="agent_folders">Папки для агента</string>
+    <string name="agent_write">права агента</string>
+    <string name="agent_root">рабочая папка</string>
+    <string name="reasoning">Уровень размышления</string>
+    <string name="agent_empty_v2">Это тот же чат, но с руками: агент видит выбранные папки телефона, создаёт файлы и целые проекты, распаковывает zip и ищет в интернете.\nОпиши задачу — он сначала посмотрит файлы, потом изменит их.</string>
+    <string name="agent_section">Агент в режиме кода</string>
+    <string name="agent_write_allow">Агент может менять файлы</string>
+    <string name="agent_steps">Максимум шагов за задачу</string>
+    <string name="agent_prompt">Системный промпт агента</string>
+    <string name="agent_tree_add">Добавить папку…</string>
+    <string name="agent_tree_none">Папок не выбрано — агент видит только свою папку проекта.</string>
+    <string name="reasoning_none">не думать</string>
+    <string name="reasoning_low">низкий</string>
+    <string name="reasoning_medium">средний</string>
+    <string name="reasoning_high">высокий</string>
+    <string name="agent_folders_reset">Отозвать все папки</string>
+    <string name="agent_reset_prompt">Сбросить промпт агента</string>
+    <string name="reset">сбросить</string>
 </resources>

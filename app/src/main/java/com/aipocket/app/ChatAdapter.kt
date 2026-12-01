@@ -23,6 +23,7 @@ class ChatAdapter(
 
     class VH(root: View) : RecyclerView.ViewHolder(root) {
         val bubble: LinearLayout = root.findViewById(R.id.bubble)
+        val toolLog: TextView = root.findViewById(R.id.tool_log)
         val text: TextView = root.findViewById(R.id.msg_text)
         val attRow: LinearLayout = root.findViewById(R.id.att_row)
         val meta: TextView = root.findViewById(R.id.meta)
@@ -97,6 +98,13 @@ class ChatAdapter(
         holder.meta.text = metaSb.toString()
         holder.meta.setTextColor(ContextCompat.getColor(ctx, if (m.failed) R.color.error else R.color.text_secondary))
 
+        if (m.toolLog.isBlank()) {
+            holder.toolLog.visibility = View.GONE
+        } else {
+            holder.toolLog.visibility = View.VISIBLE
+            holder.toolLog.text = m.toolLog
+        }
+
         bindAttachments(holder, m)
 
         holder.copy.visibility = if (m.text.isNotBlank()) View.VISIBLE else View.GONE
@@ -150,14 +158,15 @@ class ChatAdapter(
                 tv.maxWidth = ctx.dp(220)
                 tv.textSize = 12f
                 tv.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
-                tv.text = "📄 " + a.name + " · " + humanSize(a.size)
+                val sizePart = humanSize(a.size)
+                tv.text = "📄 " + a.name + if (sizePart.isEmpty()) "" else " · " + sizePart
                 holder.attRow.addView(tv)
             }
         }
     }
 
     private fun humanSize(size: Long): String = when {
-        size <= 0 -> "?"
+        size <= 0 -> ""
         size < 1024 -> "$size Б"
         size < 1024 * 1024 -> "${size / 1024} КБ"
         else -> String.format("%.1f МБ", size / 1024.0 / 1024.0)

@@ -37,8 +37,13 @@ class Api {
         val model: String,
         val temperature: Double,
         val maxTokens: Int,
-        val stream: Boolean
+        val stream: Boolean,
+        /** "low"|"medium"|"high" — поле reasoning_effort; пусто — не отправлять. */
+        val reasoning: String = ""
     )
+
+    /** Вызов инструмента, который модель попросила выполнить. */
+    class ToolCall(val id: String, val name: String, val args: String)
 
     interface Callback {
         fun onStart() {}
@@ -249,6 +254,192 @@ class Api {
         return cancel
     }
 
+
+    interface AgentCallback {
+        fun onStart() {}
+        fun onDelta(delta: String) {}
+        fun onDone(text: String, calls: List<ToolCall>)
+        fun onError(message: String, partialText: String)
+    }
+
+    /**
+     * Запрос с инструментами (OpenAI-совместимые tools/tool_calls).
+     * Если провайдер их не переваривает — автоматически повторяем без tools,
+     * и тогда агентские действия разбираются из текста ответа (фолбэк-протокол).
+     */
+    fun sendAgent(opts: Options, messages: JSONArray, tools: JSONArray?, cb: AgentCallback): Cancel {
+        val cancel = Cancel()
+        Bg.run {
+            var useTools = tools != null && tools.length() > 0
+            var useReasoning = opts.reasoning.isNotBlank() && !opts.reasoning.equals("none", true)
+            var attempt = 0
+            while (true) {
+                attempt++
+                val text = StringBuilder()
+                val calls = ArrayList<ToolCall>()
+                var conn: HttpURLConnection? = null
+                try {
+                    val url = chatUrl(opts.baseUrl)
+                    if (url.isEmpty()) throw ApiException("Не задан Base URL провайдера")
+                    if (attempt == 1) Bg.ui { cb.onStart() }
+                    conn = open(url, opts.apiKey, "POST")
+                    conn.doOutput = true
+                    cancel.conn = conn
+
+                    val body = JSONObject()
+                    body.put("model", opts.model)
+                    body.put("messages", messages)
+                    if (opts.temperature >= 0) body.put("temperature", opts.temperature)
+                    if (opts.maxTokens > 0) body.put("max_tokens", opts.maxTokens)
+                    if (opts.stream) body.put("stream", true)
+                    if (useTools && tools != null) {
+                        body.put("tools", tools)
+                        body.put("tool_choice", "auto")
+                    }
+                    if (useReasoning) body.put("reasoning_effort", opts.reasoning)
+
+                    conn.outputStream.use { it.write(body.toString().toByteArray(StandardCharsets.UTF_8)) }
+
+                    val code = conn.responseCode
+                    if (code !in 200..299) throw ApiException(humanError(readAll(conn.errorStream), code))
+
+                    val ctype = conn.contentType.orEmpty().lowercase()
+                    val streaming = opts.stream && ctype.contains("event-stream")
+                    val accums = LinkedHashMap<Int, ToolAccum>()
+                    conn.inputStream.use { input ->
+                        val reader = BufferedReader(InputStreamReader(input, StandardCharsets.UTF_8))
+                        if (streaming) {
+                            while (true) {
+                                if (cancel.cancelled) break
+                                val line = reader.readLine() ?: break
+                                val l = line.trim()
+                                if (!l.startsWith("data:")) continue
+                                val payload = l.removePrefix("data:").trim()
+                                if (payload.isEmpty() || payload == "[DONE]") {
+                                    if (payload == "[DONE]") break
+                                    continue
+                                }
+                                val obj = try {
+                                    JSONObject(payload)
+                                } catch (e: Exception) {
+                                    null
+                                } ?: continue
+                                val choices = obj.optJSONArray("choices")
+                                val c0 = if (choices != null && choices.length() > 0) choices.optJSONObject(0) else null
+                                val delta = c0?.optJSONObject("delta")
+                                if (delta != null) {
+                                    val piece = contentToString(delta.opt("content"))
+                                    if (piece.isNotEmpty()) {
+                                        text.append(piece)
+                                        Bg.ui { if (!cancel.cancelled) cb.onDelta(piece) }
+                                    }
+                                    val tcs = delta.optJSONArray("tool_calls")
+                                    if (tcs != null) {
+                                        for (i in 0 until tcs.length()) {
+                                            val t = tcs.optJSONObject(i) ?: continue
+                                            val idx = t.optInt("index", accums.size)
+                                            val acc = accums.getOrPut(idx) { ToolAccum() }
+                                            val id = t.optString("id", "")
+                                            if (id.isNotBlank() && id != "null") acc.id = id
+                                            val fn = t.optJSONObject("function")
+                                            if (fn != null) {
+                                                val nm = fn.optString("name", "")
+                                                if (nm.isNotBlank() && nm != "null") acc.name += nm
+                                                val ar = fn.optString("arguments", "")
+                                                if (ar.isNotEmpty()) acc.args.append(ar)
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    val alt = textOf(obj)
+                                    if (alt.isNotEmpty() && alt != text.toString()) {
+                                        text.append(alt)
+                                        Bg.ui { if (!cancel.cancelled) cb.onDelta(alt) }
+                                    }
+                                }
+                            }
+                        } else {
+                            val raw = readAll(input)
+                            val obj = try {
+                                JSONObject(raw)
+                            } catch (e: Exception) {
+                                throw ApiException("Сервис вернул не JSON: " + raw.take(200))
+                            }
+                            val t = textOf(obj)
+                            if (t.isNotEmpty()) {
+                                text.append(t)
+                                Bg.ui { cb.onDelta(t) }
+                            }
+                            val msg = obj.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+                            val tcs = msg?.optJSONArray("tool_calls")
+                            if (tcs != null) {
+                                for (i in 0 until tcs.length()) {
+                                    val c = tcs.optJSONObject(i) ?: continue
+                                    val fn = c.optJSONObject("function") ?: continue
+                                    calls.add(
+                                        ToolCall(
+                                            c.optString("id", "call_" + i),
+                                            fn.optString("name", ""),
+                                            fn.optString("arguments", "{}")
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    for (e in accums.entries) {
+                        val v = e.value
+                        if (v.name.isBlank()) continue
+                        calls.add(
+                            ToolCall(
+                                if (v.id.isBlank()) "call_" + e.key else v.id,
+                                v.name.trim(),
+                                v.args.toString().ifBlank { "{}" }
+                            )
+                        )
+                    }
+                    if (text.isEmpty() && calls.isEmpty() && !cancel.cancelled) {
+                        throw ApiException("Модель вернула пустой ответ. Попробуй другую модель или отключи reasoning.")
+                    }
+                    Bg.ui { cb.onDone(text.toString(), calls) }
+                    break
+                } catch (t: Throwable) {
+                    if (cancel.cancelled) {
+                        Bg.ui { cb.onDone(text.toString(), calls) }
+                        break
+                    }
+                    val msg = when (t) {
+                        is ApiException -> t.message ?: "Ошибка запроса"
+                        is java.net.SocketTimeoutException -> "Таймаут: сервис не ответил вовремя"
+                        is java.net.UnknownHostException -> "Нет интернета или домен не находится"
+                        is java.io.IOException -> "Сеть недоступна: " + (t.message ?: "")
+                        else -> t.message ?: t.javaClass.simpleName
+                    }
+                    val hint = msg.lowercase()
+                    val fresh = text.isEmpty() && calls.isEmpty() && attempt < 4
+                    if (fresh && useTools && (hint.contains("tool") || hint.contains("function"))) {
+                        useTools = false
+                        continue
+                    }
+                    if (fresh && useReasoning && (hint.contains("reasoning") || hint.contains("effort") || hint.contains("400"))) {
+                        useReasoning = false
+                        continue
+                    }
+                    Bg.ui { cb.onError(msg, text.toString()) }
+                    break
+                } finally {
+                    try {
+                        conn?.disconnect()
+                    } catch (e: Exception) {
+                        /* ignore */
+                    }
+                    cancel.conn = null
+                }
+            }
+        }
+        return cancel
+    }
+
     fun loadModels(baseUrl: String, apiKey: String, onResult: (List<String>) -> Unit, onError: (String) -> Unit) {
         Bg.run {
             var conn: HttpURLConnection? = null
@@ -308,3 +499,9 @@ class Api {
 }
 
 private class ApiException(message: String) : RuntimeException(message)
+
+private class ToolAccum {
+    var id: String = ""
+    var name: String = ""
+    val args: StringBuilder = StringBuilder()
+}

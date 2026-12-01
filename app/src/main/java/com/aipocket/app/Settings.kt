@@ -26,16 +26,20 @@ object Settings {
         Provider(
             "tokenrouter", "TokenRouter", "https://api.tokenrouter.com/v1",
             listOf(
+                "deepseek-v4.1-flash",
+                "deepseek-v4.1-flash-thinking",
+                "deepseek-v4-flash",
+                "deepseek-v4-pro",
                 "minimax-3",
                 "quimera-3-free",
                 "glm-5.3",
-                "deepseek-v4-pro",
-                "deepseek-v4-flash",
                 "openai/gpt-5.4-mini",
                 "anthropic/claude-sonnet-4.5"
             ),
             "Один ключ и один OpenAI-совместимый эндпоинт на 50+ моделей (текст, код, изображения). " +
-                "Ключ: tokenrouter.com → Console → API Keys. Бесплатные модели: minimax-3 / quimera-3-free."
+                "Ключ: tokenrouter.com → Console → API Keys. У deepseek-v4.1-flash есть уровни размышления " +
+                "(нет/низкий/средний/высокий) и распознавание фото. Если id модели отличается — нажми " +
+                "«Загрузить модели» или впиши руками."
         ),
         Provider(
             "openrouter", "OpenRouter", "https://openrouter.ai/api/v1",
@@ -86,7 +90,13 @@ object Settings {
 
     fun model(ctx: Context): String {
         val m = sp(ctx).getString("model", "")?.trim().orEmpty()
-        return m.ifEmpty { provider(ctx).models.firstOrNull() ?: "" }
+        val p = provider(ctx)
+        if (m.isNotEmpty()) return m
+        if (p.id == "tokenrouter") {
+            val opts = modelOptions(ctx)
+            opts.firstOrNull { it.contains("deepseek-v4.1-flash", true) }?.let { return it }
+        }
+        return p.models.firstOrNull() ?: ""
     }
 
     fun setModel(ctx: Context, v: String) = sp(ctx).edit().putString("model", v.trim()).apply()
@@ -180,4 +190,103 @@ object Settings {
     }
 
     fun keyRequired(ctx: Context): Boolean = provider(ctx).id != "ollama"
+
+    // ---------------- уровни размышления ----------------
+
+    val REASONING = listOf("none", "low", "medium", "high")
+    val REASONING_LABELS = listOf("не думать", "низкий", "средний", "высокий")
+
+    /** "" = не отправлять ничего, иначе "low"|"medium"|"high". */
+    fun reasoning(ctx: Context): String = sp(ctx).getString("reasoning", "low") ?: "low"
+
+    fun setReasoning(ctx: Context, v: String) =
+        sp(ctx).edit().putString("reasoning", if (REASONING.contains(v)) v else "").apply()
+
+    fun reasoningLabel(ctx: Context): String {
+        val idx = REASONING.indexOf(reasoning(ctx))
+        return if (idx < 0) "не думать" else REASONING_LABELS[idx]
+    }
+
+    // ---------------- папки телефона (SAF) ----------------
+
+    data class Tree(val label: String, val uri: String, val flags: Int)
+
+    fun trees(ctx: Context): List<Tree> {
+        val raw = sp(ctx).getString("trees", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val uri = o.optString("uri", "")
+                if (uri.isBlank()) return@mapNotNull null
+                Tree(o.optString("label", "папка"), uri, o.optInt("mode", 1))
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun writeTrees(ctx: Context, list: List<Tree>) {
+        val arr = JSONArray()
+        for (t in list) {
+            val o = org.json.JSONObject()
+            o.put("label", t.label)
+            o.put("uri", t.uri)
+            o.put("mode", t.flags)
+            arr.put(o)
+        }
+        sp(ctx).edit().putString("trees", arr.toString()).apply()
+    }
+
+    fun addTree(ctx: Context, label: String, uri: String, modeFlags: Int): Boolean {
+        val clean = label.trim().ifBlank { "папка" }
+        if (clean.contains('/')) return false
+        val list = trees(ctx).toMutableList()
+        if (list.any { it.uri == uri }) return false
+        if (list.any { it.label.equals(clean, true) }) return false
+        if (list.size >= 8) return false
+        list.add(Tree(clean, uri, modeFlags))
+        writeTrees(ctx, list)
+        return true
+    }
+
+    fun removeTree(ctx: Context, label: String) {
+        writeTrees(ctx, trees(ctx).filterNot { it.label == label })
+    }
+
+    fun clearTrees(ctx: Context) = writeTrees(ctx, emptyList())
+
+    // ---------------- агент ----------------
+
+    val defaultAgentPrompt =
+        "Ты — AI Pocket, ИИ-агент разработки прямо в телефоне пользователя. У тебя есть доступ к папкам " +
+            "телефона и ты умеешь выполнять действия с файлами через инструменты. Правила: " +
+            "1) Не выдумывай содержимое файлов — сначала прочитай их инструментом. " +
+            "2) Пути указывай в формате метка/относительный/путь (например проект/app/src/Main.kt или Загрузки/notes.txt); " +
+            "если метки нет — считается папкой проекта. " +
+            "3) Большие задачи делай пошагово: посмотри структуру → прочитай нужное → измени → проверь. " +
+            "4) После правок кратко говори, что и в каком файле изменил. " +
+            "5) Если не хватает доступа к папке — скажи, как его выдать (⚙ → «Папки для агента»). " +
+            "6) Отвечай на языке пользователя (обычно русский), код оформляй блоками ```язык```. " +
+            "7) Новые проекты начинай со scaffold_project, а потом наполняй файлами. " +
+            "8) Для поиска фактов, версий библиотек и документации используй web_search и web_fetch — не угадывай."
+
+    fun agentSystem(ctx: Context): String =
+        sp(ctx).getString("agent_system", defaultAgentPrompt) ?: defaultAgentPrompt
+
+    fun setAgentSystem(ctx: Context, v: String) = sp(ctx).edit().putString("agent_system", v).apply()
+
+    fun agentMaxSteps(ctx: Context): Int = sp(ctx).getInt("agent_steps", 8)
+    fun setAgentMaxSteps(ctx: Context, v: Int) = sp(ctx).edit().putInt("agent_steps", v.coerceIn(1, 20)).apply()
+
+    /** Агент может создавать/править/удалять файлы. Выключено = только чтение. */
+    fun agentWrite(ctx: Context): Boolean = sp(ctx).getBoolean("agent_write", true)
+    fun setAgentWrite(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("agent_write", v).apply()
+
+    fun lastCodeChat(ctx: Context): String = sp(ctx).getString("last_code_chat", "") ?: ""
+    fun setLastCodeChat(ctx: Context, v: String) = sp(ctx).edit().putString("last_code_chat", v).apply()
+
+    /** Корень по умолчанию, если модель не указала метку. "" = «проект». */
+    fun agentRoot(ctx: Context): String = sp(ctx).getString("agent_root", "") ?: ""
+    fun setAgentRoot(ctx: Context, v: String) = sp(ctx).edit().putString("agent_root", v.trim()).apply()
 }

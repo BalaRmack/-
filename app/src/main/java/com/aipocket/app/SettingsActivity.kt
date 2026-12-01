@@ -1,6 +1,10 @@
 package com.aipocket.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import android.text.InputType
 import android.util.TypedValue
 import android.widget.ArrayAdapter
@@ -11,6 +15,8 @@ import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -33,6 +39,12 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var fontVal: TextView
     private lateinit var streamSwitch: androidx.appcompat.widget.SwitchCompat
     private lateinit var modelsNote: TextView
+    private lateinit var agentWriteSwitch: androidx.appcompat.widget.SwitchCompat
+    private lateinit var agentSystemField: EditText
+    private lateinit var stepsSeek: SeekBar
+    private lateinit var stepsVal: TextView
+    private lateinit var foldersNote: TextView
+    private var pickTree: ActivityResultLauncher<Uri?>? = null
     private var keyVisible = false
     private var suppress = true
 
@@ -55,6 +67,62 @@ class SettingsActivity : AppCompatActivity() {
         fontVal = findViewById(R.id.font_val)
         streamSwitch = findViewById(R.id.stream_switch)
         modelsNote = findViewById(R.id.models_note)
+        agentWriteSwitch = findViewById(R.id.agent_write_switch)
+        agentSystemField = findViewById(R.id.agent_system)
+        stepsSeek = findViewById(R.id.steps_seek)
+        stepsVal = findViewById(R.id.steps_val)
+        foldersNote = findViewById(R.id.agent_folders_note)
+
+        stepsSeek.max = 19
+        stepsSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, value: Int, fromUser: Boolean) {
+                stepsVal.text = (value + 1).toString()
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                Settings.setAgentMaxSteps(this@SettingsActivity, stepsSeek.progress + 1)
+            }
+        })
+        agentWriteSwitch.setOnCheckedChangeListener { _, checked -> Settings.setAgentWrite(this, checked) }
+        findViewById<android.view.View>(R.id.btn_reset_agent_prompt).setOnClickListener {
+            agentSystemField.setText(Settings.defaultAgentPrompt)
+            Settings.setAgentSystem(this, Settings.defaultAgentPrompt)
+            toast("Промпт агента сброшен")
+        }
+        findViewById<android.view.View>(R.id.btn_add_folder).setOnClickListener {
+            try {
+                pickTree?.launch(null)
+            } catch (t: Throwable) {
+                toast("Не удалось открыть выбор папки: " + (t.message ?: "?"))
+            }
+        }
+        findViewById<android.view.View>(R.id.btn_reset_folders).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.agent_folders_reset)
+                .setMessage("Агент перестанет видеть выбранные папки телефона. Файлы на телефоне не пострадают.")
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.del) { _, _ ->
+                    for (t in Settings.trees(this)) {
+                        try {
+                            contentResolver.releasePersistableUriPermission(
+                                Uri.parse(t.uri),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            )
+                        } catch (e: Exception) {
+                            /* ignore */
+                        }
+                    }
+                    Settings.clearTrees(this)
+                    Settings.setAgentRoot(this, "")
+                    showFolders()
+                    toast("доступы отозваны")
+                }
+                .show()
+        }
+        pickTree = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) grantFolder(uri)
+        }
 
         findViewById<ImageButton>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<ImageButton>(R.id.btn_eye).setOnClickListener {
@@ -162,6 +230,30 @@ class SettingsActivity : AppCompatActivity() {
         fontSeek.progress = (Settings.codeFont(this) - 10f).toInt().coerceIn(0, 12)
         fontVal.text = Settings.codeFont(this).toInt().toString()
         streamSwitch.isChecked = Settings.stream(this)
+        agentWriteSwitch.isChecked = Settings.agentWrite(this)
+        agentSystemField.setText(Settings.agentSystem(this))
+        stepsSeek.progress = (Settings.agentMaxSteps(this) - 1).coerceIn(0, 19)
+        stepsVal.text = Settings.agentMaxSteps(this).toString()
+        findViewById<RadioGroup>(R.id.reasoning_group).check(
+            when (Settings.reasoning(this)) {
+                "none" -> R.id.reasoning_none
+                "medium" -> R.id.reasoning_medium
+                "high" -> R.id.reasoning_high
+                else -> R.id.reasoning_low
+            }
+        )
+        findViewById<RadioGroup>(R.id.reasoning_group).setOnCheckedChangeListener { _, checkedId ->
+            Settings.setReasoning(
+                this,
+                when (checkedId) {
+                    R.id.reasoning_none -> "none"
+                    R.id.reasoning_medium -> "medium"
+                    R.id.reasoning_high -> "high"
+                    else -> "low"
+                }
+            )
+        }
+        showFolders()
         findViewById<RadioGroup>(R.id.theme_group).check(
             when (Settings.theme(this)) {
                 1 -> R.id.theme_light
@@ -221,7 +313,86 @@ class SettingsActivity : AppCompatActivity() {
         Settings.setMaxTokens(this, maxTokensField.text.toString().toIntOr(2048))
         Settings.setChatSystem(this, chatSystemField.text.toString().trim())
         Settings.setCodeSystem(this, codeSystemField.text.toString().trim())
+        val agent = agentSystemField.text.toString().trim()
+        Settings.setAgentSystem(this, if (agent.isEmpty()) Settings.defaultAgentPrompt else agent)
+        Settings.setAgentMaxSteps(this, stepsSeek.progress + 1)
     }
+
+    private fun showFolders() {
+        val app = applicationContext
+        Bg.run {
+            val trees = Settings.trees(app)
+            val roots = try {
+                Workspace(app).roots().map { it.label }
+            } catch (e: Exception) {
+                listOf(Workspace.PROJECT)
+            }
+            val head = "Сейчас агент видит " + roots.size + " корней: " + roots.joinToString(", ")
+            val tail = if (trees.isEmpty()) {
+                "Папок телефона ещё не выбрано — добавь, чтобы агент работал с проектами в Загрузках или Documents."
+            } else {
+                "Папок телефона подключено: " + trees.size + " · рабочая по умолчанию: " +
+                    Settings.agentRoot(app).ifBlank { Workspace.PROJECT }
+            }
+            val text = head + "\n" + tail
+            Bg.ui { if (!isFinishing) foldersNote.text = text }
+        }
+    }
+
+    private fun grantFolder(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        } catch (e: Exception) {
+            toast("Не удалось закрепить доступ: " + (e.message ?: "?"))
+        }
+        var label = treeName(uri)
+        var attempt = 1
+        while (Settings.trees(this).any { it.label == label }) {
+            label = treeName(uri) + "-" + attempt
+            attempt++
+            if (attempt > 9) break
+        }
+        if (Settings.addTree(this, label, uri.toString(), 0)) {
+            if (Settings.agentRoot(this).isBlank()) Settings.setAgentRoot(this, label)
+            showFolders()
+            toast("агенту доступна папка «" + label + "»")
+        } else {
+            toast("не удалось добавить папку")
+        }
+    }
+
+    private fun treeName(uri: Uri): String {
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0 && !c.isNull(idx)) {
+                        val v = c.getString(idx)
+                        if (v.isNotBlank()) return sanitizeLabel(v)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            /* ignore */
+        }
+        val docId = try {
+            DocumentsContract.getTreeDocumentId(uri)
+        } catch (e: Exception) {
+            ""
+        }
+        val tail = docId.substringAfterLast(':', docId).substringAfterLast('/')
+        return sanitizeLabel(tail.ifBlank { "папка" })
+    }
+
+    private fun sanitizeLabel(name: String): String = name.trim()
+        .replace(Regex("[^A-Za-z0-9А-Яа-яЁё._ -]"), "_")
+        .replace(' ', '-')
+        .trim('-')
+        .take(24)
+        .ifBlank { "папка" }
 
     override fun onPause() {
         persistFields()

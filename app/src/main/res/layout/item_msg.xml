@@ -10,6 +10,23 @@
     android:paddingEnd="13dp"
     android:paddingBottom="7dp">
 
+    <TextView
+        android:id="@+id/tool_log"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_field"
+        android:fontFamily="monospace"
+        android:lineSpacingExtra="2dp"
+        android:maxWidth="340dp"
+        android:paddingStart="10dp"
+        android:paddingTop="7dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="7dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/bubble"
         android:layout_width="wrap_content"

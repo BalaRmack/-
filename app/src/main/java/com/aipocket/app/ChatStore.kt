@@ -17,7 +17,9 @@ data class Msg(
     /** правка уже внесена в файл */
     var applied: Boolean = false,
     /** полный промпт, который реально уходил в API (для повторов и истории) */
-    var apiText: String = ""
+    var apiText: String = "",
+    /** журнал действий агента: по строке на вызов инструмента */
+    var toolLog: String = ""
 ) {
     val isUser: Boolean get() = role == "user"
     val isAi: Boolean get() = role == "assistant"
@@ -90,13 +92,14 @@ data class ThreadInfo(val id: String, val title: String, val count: Int, val tim
  */
 object ChatStore {
 
-    fun dir(ctx: Context): File = File(ctx.filesDir, "chats").apply { if (!exists()) mkdirs() }
+    fun dir(ctx: Context, ns: String = "chats"): File =
+        File(ctx.filesDir, ns).apply { if (!exists()) mkdirs() }
 
     fun newId(): String = "c" + System.currentTimeMillis().toString(36) +
         (100 + Math.round(Math.random() * 800)).toString()
 
-    fun list(ctx: Context): List<ThreadInfo> {
-        val files = dir(ctx).listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return emptyList()
+    fun list(ctx: Context, ns: String = "chats"): List<ThreadInfo> {
+        val files = dir(ctx, ns).listFiles { f -> f.isFile && f.name.endsWith(".json") } ?: return emptyList()
         return files.mapNotNull { f ->
             try {
                 val o = JSONObject(f.readText())
@@ -115,9 +118,9 @@ object ChatStore {
         }.sortedByDescending { it.time }
     }
 
-    fun load(ctx: Context, id: String): MutableList<Msg> {
+    fun load(ctx: Context, id: String, ns: String = "chats"): MutableList<Msg> {
         val out = ArrayList<Msg>()
-        val f = File(dir(ctx), id + ".json")
+        val f = File(dir(ctx, ns), id + ".json")
         if (!f.exists()) return out
         try {
             val arr = JSONObject(f.readText()).optJSONArray("messages") ?: return out
@@ -137,7 +140,8 @@ object ChatStore {
                         o.optString("text", ""),
                         o.optLong("ts", System.currentTimeMillis()),
                         atts,
-                        o.optBoolean("failed", false)
+                        o.optBoolean("failed", false),
+                        toolLog = o.optString("toolLog", "")
                     )
                 )
             }
@@ -147,7 +151,7 @@ object ChatStore {
         return out
     }
 
-    fun save(ctx: Context, id: String, msgs: List<Msg>) {
+    fun save(ctx: Context, id: String, msgs: List<Msg>, ns: String = "chats") {
         val arr = JSONArray()
         var title = ""
         for (m in msgs) {
@@ -156,6 +160,7 @@ object ChatStore {
             o.put("text", m.text)
             o.put("ts", m.ts)
             o.put("failed", m.failed)
+            if (m.toolLog.isNotEmpty()) o.put("toolLog", m.toolLog)
             if (m.atts.isNotEmpty()) {
                 val a = JSONArray()
                 m.atts.forEach { a.put(it.toJson()) }
@@ -170,15 +175,15 @@ object ChatStore {
         root.put("updatedAt", System.currentTimeMillis())
         root.put("messages", arr)
         try {
-            File(dir(ctx), id + ".json").writeText(root.toString())
+            File(dir(ctx, ns), id + ".json").writeText(root.toString())
         } catch (e: Exception) {
             /* ignore */
         }
     }
 
-    fun delete(ctx: Context, id: String) {
+    fun delete(ctx: Context, id: String, ns: String = "chats") {
         try {
-            File(dir(ctx), id + ".json").delete()
+            File(dir(ctx, ns), id + ".json").delete()
         } catch (e: Exception) {
             /* ignore */
         }
@@ -186,7 +191,9 @@ object ChatStore {
 
     fun wipeAll(ctx: Context) {
         try {
-            dir(ctx).deleteRecursively()
+            dir(ctx, "chats").deleteRecursively()
+            dir(ctx, "code").deleteRecursively()
+            File(ctx.filesDir, "zips").deleteRecursively()
             Att.attDir(ctx).deleteRecursively()
         } catch (e: Exception) {
             /* ignore */

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
+import java.io.InputStream
 import java.util.Locale
 
 /** Импорт вложений из SAF (фото и файлы) и подготовка их к отправке. */
@@ -21,7 +22,7 @@ object Attach {
 
     private const val MAX_IMAGE_SIDE = 1160
     private const val MAX_TEXT_CHARS = 90_000
-    private const val MAX_BYTES = 12L * 1024 * 1024
+    private const val MAX_BYTES = 40L * 1024 * 1024
 
     fun isTextish(name: String, mime: String): Boolean {
         if (mime.startsWith("text/")) return true
@@ -105,7 +106,7 @@ object Attach {
         val mime = ctx.contentResolver.getType(uri) ?: ""
         val declared = querySize(ctx, uri)
         if (declared > MAX_BYTES) {
-            throw IllegalArgumentException("Файл «$name» слишком большой (${declared / 1024 / 1024} МБ, максимум 12 МБ)")
+            throw IllegalArgumentException("Файл «$name» слишком большой (${declared / 1024 / 1024} МБ, максимум 40 МБ)")
         }
         val bytes = try {
             ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }
@@ -114,7 +115,7 @@ object Attach {
         } ?: throw IllegalArgumentException("Не удалось прочитать «$name»")
 
         if (bytes.size.toLong() > MAX_BYTES) {
-            throw IllegalArgumentException("Файл «$name» слишком большой (максимум 12 МБ)")
+            throw IllegalArgumentException("Файл «$name» слишком большой (максимум 40 МБ)")
         }
 
         val looksImage = mime.startsWith("image/") || name.lowercase(Locale.US).let { n ->
@@ -148,6 +149,40 @@ object Attach {
         val f = File(dir, "f_${ChatStore.newId()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
         f.writeBytes(bytes)
         return Att(name, mime.ifBlank { "application/octet-stream" }, false, bytes.size.toLong(), f.name, null)
+    }
+
+    fun isArchive(name: String, mime: String): Boolean =
+        mime == "application/zip" || mime == "application/x-zip-compressed" ||
+            name.lowercase(Locale.US).endsWith(".zip")
+
+    fun isDocx(name: String): Boolean {
+        val n = name.lowercase(Locale.US)
+        return n.endsWith(".docx") || n.endsWith(".xlsx") || n.endsWith(".pptx") || n.endsWith(".epub")
+    }
+
+    /** Архив распаковывается целиком в filesDir/zips/<имя>/ — оттуда его читает агент. */
+    fun unpackZip(ctx: Context, uri: Uri, name: String): Pair<File, Int> {
+        val safe = name.removeSuffix(".zip").removeSuffix(".ZIP").ifBlank { "archive" }
+        val dest = File(ctx.filesDir, "zips").apply { if (!exists()) mkdirs() }
+        val dir = File(dest, safe.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+        try {
+            if (dir.exists()) dir.deleteRecursively()
+        } catch (e: Exception) {
+            /* ignore */
+        }
+        if (!dir.mkdirs()) throw IllegalArgumentException("Не удалось создать папку для архива")
+        val input: InputStream = ctx.contentResolver.openInputStream(uri)
+            ?: throw IllegalArgumentException("Не удалось прочитать архив")
+        val n = input.use { Workspace(ctx).unzip(it, dir, 80_000_000L) }
+        if (n == 0) {
+            try {
+                dir.deleteRecursively()
+            } catch (e: Exception) {
+                /* ignore */
+            }
+            throw IllegalArgumentException("Архив пустой или это не zip")
+        }
+        return dir to n
     }
 
     private fun writeScaledJpeg(bytes: ByteArray, out: File): Boolean {

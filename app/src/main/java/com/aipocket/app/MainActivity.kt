@@ -33,7 +33,7 @@ class MainActivity : AppCompatActivity() {
             override fun getItemCount(): Int = 2
 
             override fun createFragment(position: Int): Fragment =
-                if (position == 0) ChatFragment() else CodeFragment()
+                if (position == 0) ChatFragment() else CodeAgentFragment()
         }
         TabLayoutMediator(tabs, pager) { tab, position ->
             tab.text = getString(if (position == 0) R.string.tab_chat else R.string.tab_code)
@@ -69,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         val keyMissing = Settings.keyRequired(this) && Settings.apiKey(this).isBlank()
         val sb = StringBuilder(p.name)
         if (model.isNotBlank()) sb.append(" · ").append(model)
+        sb.append(" · 🧠 ").append(Settings.reasoningLabel(this))
         if (keyMissing) sb.append(" · нужен ключ")
         subtitle.text = sb.toString()
         subtitle.setTextColor(
