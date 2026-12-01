@@ -69,8 +69,8 @@ class ChatFragment : Fragment() {
         list.adapter = adapter
         list.setHasFixedSize(false)
 
-        pickFiles = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uris ->
-            if (uris != null && uris.isNotEmpty()) importFiles(uris)
+        pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris != null && uris.isNotEmpty()) importFiles(uris.toTypedArray())
         }
 
         view.findViewById<View>(R.id.btn_attach).setOnClickListener {

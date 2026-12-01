@@ -150,15 +150,14 @@ object Attach {
         return Att(name, mime.ifBlank { "application/octet-stream" }, false, bytes.size.toLong(), f.name, null)
     }
 
-    private fun writeScaledJpeg(bytes: ByteArray, out: File): Boolean = try {
-        val opts = BitmapFactory.Options()
-        opts.inJustDecodeBounds = true
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-        val w = opts.outWidth
-        val h = opts.outHeight
-        if (w <= 0 || h <= 0) {
-            false
-        } else {
+    private fun writeScaledJpeg(bytes: ByteArray, out: File): Boolean {
+        return try {
+            val opts = BitmapFactory.Options()
+            opts.inJustDecodeBounds = true
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            val w = opts.outWidth
+            val h = opts.outHeight
+            if (w <= 0 || h <= 0) return false
             var sample = 1
             val maxSide = maxOf(w, h)
             while (maxSide / sample > MAX_IMAGE_SIDE * 2) sample *= 2
@@ -166,8 +165,9 @@ object Attach {
             dec.inSampleSize = sample
             dec.inPreferredConfig = Bitmap.Config.ARGB_8888
             val bmp0 = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, dec) ?: return false
-            val bmp = if (max(bmp0.width, bmp0.height) > MAX_IMAGE_SIDE) {
-                val scale = MAX_IMAGE_SIDE.toFloat() / max(bmp0.width, bmp0.height)
+            val side = maxOf(bmp0.width, bmp0.height)
+            val bmp = if (side > MAX_IMAGE_SIDE) {
+                val scale = MAX_IMAGE_SIDE.toFloat() / side.toFloat()
                 val resized = Bitmap.createScaledBitmap(
                     bmp0,
                     (bmp0.width * scale).toInt().coerceAtLeast(1),
@@ -182,9 +182,9 @@ object Attach {
             out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 82, it) }
             bmp.recycle()
             true
+        } catch (e: Exception) {
+            false
         }
-    } catch (e: Exception) {
-        false
     }
 
     /** Уменьшенное превью для показа в пузыре сообщения. */

@@ -94,7 +94,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         modelField.setOnFocusChangeListener { v, hasFocus ->
-            if (hasFocus) (v as AutoCompleteTextView).showDropdown()
+            if (hasFocus) (v as AutoCompleteTextView).showDropDown()
         }
 
         findViewById<android.view.View>(R.id.btn_models).setOnClickListener { loadModels() }
