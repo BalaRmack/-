@@ -415,14 +415,15 @@ class Api {
                         is java.io.IOException -> "Сеть недоступна: " + (t.message ?: "")
                         else -> t.message ?: t.javaClass.simpleName
                     }
-                    val hint = msg.lowercase()
                     val fresh = text.isEmpty() && calls.isEmpty() && attempt < 4
-                    if (fresh && useTools && (hint.contains("tool") || hint.contains("function"))) {
-                        useTools = false
+                    if (fresh && useReasoning) {
+                        // ступенька 1: сервис мог не принять reasoning_effort — пробуем без него
+                        useReasoning = false
                         continue
                     }
-                    if (fresh && useReasoning && (hint.contains("reasoning") || hint.contains("effort") || hint.contains("400"))) {
-                        useReasoning = false
+                    if (fresh && useTools) {
+                        // ступенька 2: сервис мог не принять tools — тогда агент работает текстовым протоколом
+                        useTools = false
                         continue
                     }
                     Bg.ui { cb.onError(msg, text.toString()) }
