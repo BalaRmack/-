@@ -64,6 +64,7 @@ jobs:
           test -s "$APK"
           "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0/aapt2" dump badging "$APK" 2>/dev/null | head -25 | tee -a /tmp/build.log || true
           du -h "$APK" | tee -a /tmp/build.log
+          "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools/34.0.0/apksigner" verify --print-certs "$APK" 2>&1 | head -8 | tee -a /tmp/build.log
 
       - name: Artifact
         uses: actions/upload-artifact@v4
