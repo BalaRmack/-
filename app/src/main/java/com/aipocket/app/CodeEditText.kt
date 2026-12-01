@@ -94,6 +94,19 @@ class CodeEditText @JvmOverloads constructor(
 
     override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {
         super.onTextChanged(text, start, lengthBefore, lengthAfter)
+        // полосу пересчитываем только когда реально появилась/исчезла строка —
+        // иначе на большом файле каждое нажатие клавиши ходит по всему тексту
+        var broke = false
+        if (text != null) {
+            var i = start
+            val stop = (start + lengthAfter).coerceAtMost(text.length)
+            while (i < stop) {
+                if (text[i] == '\n') { broke = true; break }
+                i++
+            }
+        }
+        if (!broke && lengthAfter == 0) broke = lengthBefore > 0
+        if (!broke) return
         val lines = logicalLineCount()
         val digits = lines.toString().length.coerceIn(2, 6)
         if (digits != gutterDigits) post { syncPadding() }
