@@ -8,14 +8,12 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
         android:background="@color/bg_surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="14dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="4dp"
-        android:paddingBottom="4dp">
+        android:paddingEnd="6dp">
 
         <ImageView
             android:layout_width="26dp"
@@ -27,7 +25,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="10dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -45,36 +43,41 @@
                 android:id="@+id/subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="-1dp"
                 android:singleLine="true"
+                android:text="TokenRouter"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
-                android:text="TokenRouter" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btn_settings"
-            style="@style/IconBtn"
+            style="@style/RowBtn"
             android:contentDescription="@string/settings"
             android:src="@drawable/ic_settings" />
     </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/divider" />
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tabs"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/bg_surface"
+        android:elevation="1dp"
         app:tabGravity="fill"
+        app:tabIconTint="@color/tab_item_tint"
+        app:tabInlineLabel="true"
         app:tabIndicatorColor="@color/brand"
         app:tabIndicatorFullWidth="false"
+        app:tabIndicatorHeight="3dp"
         app:tabMode="fixed"
-        app:tabRippleColor="#18000000"
+        app:tabRippleColor="#11000000"
         app:tabSelectedTextColor="@color/brand"
         app:tabTextColor="@color/text_secondary" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
 
     <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"

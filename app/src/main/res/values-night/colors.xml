@@ -32,5 +32,6 @@
     <color name="syn_type">#7FD8F0</color>
 
     <color name="error">#FFB4AB</color>
+    <color name="error_bg">#3A1512</color>
     <color name="ok">#7BE0A0</color>
 </resources>

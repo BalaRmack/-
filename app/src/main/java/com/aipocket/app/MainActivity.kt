@@ -59,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateHead()
+        val trace = Crashes.take(this)
+        if (trace != null) Crashes.showDialog(this, trace)
     }
 
     private fun updateHead() {

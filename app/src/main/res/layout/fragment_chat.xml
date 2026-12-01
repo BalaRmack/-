@@ -8,14 +8,12 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="44dp"
         android:background="@color/bg_surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="12dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="4dp"
-        android:paddingBottom="4dp">
+        android:paddingStart="13dp"
+        android:paddingEnd="5dp">
 
         <TextView
             android:id="@+id/thread_title"
@@ -24,25 +22,31 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:singleLine="true"
-            android:text="Диалог"
+            android:text="Новый диалог"
             android:textColor="@color/text_primary"
             android:textSize="13sp" />
 
         <ImageButton
             android:id="@+id/btn_new"
-            style="@style/IconBtn"
+            style="@style/RowBtn"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/new_chat"
             android:src="@drawable/ic_add" />
 
         <ImageButton
             android:id="@+id/btn_history"
-            style="@style/IconBtn"
+            style="@style/RowBtn"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/chat_history"
             android:src="@drawable/ic_history" />
 
         <ImageButton
             android:id="@+id/btn_clear"
-            style="@style/IconBtn"
+            style="@style/RowBtn"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/clear_chat"
             android:src="@drawable/ic_trash" />
     </LinearLayout>
@@ -62,28 +66,47 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
             android:scrollbars="vertical" />
 
-        <TextView
-            android:id="@+id/empty"
+        <LinearLayout
+            android:id="@+id/empty_box"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:alpha="0.7"
             android:gravity="center"
-            android:padding="24dp"
-            android:text="@string/empty_chat"
-            android:textColor="@color/text_secondary"
-            android:textSize="15sp" />
+            android:orientation="vertical"
+            android:padding="28dp">
+
+            <ImageView
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:alpha="0.35"
+                android:contentDescription="@string/app_name"
+                android:src="@drawable/ic_chat"
+                app:tint="@color/brand" />
+
+            <TextView
+                android:id="@+id/empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:alpha="0.85"
+                android:gravity="center"
+                android:text="@string/empty_chat"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
+        </LinearLayout>
     </FrameLayout>
 
     <HorizontalScrollView
         android:id="@+id/attach_scroll"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_surface"
+        android:background="@color/bg_screen"
+        android:paddingStart="13dp"
+        android:paddingEnd="13dp"
         android:scrollbars="none"
         android:visibility="gone">
 
@@ -92,70 +115,84 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="6dp" />
+            android:paddingTop="6dp"
+            android:paddingBottom="2dp" />
     </HorizontalScrollView>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_surface"
+        android:background="@color/bg_screen"
         android:gravity="bottom"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
+        android:paddingStart="13dp"
         android:paddingTop="4dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="8dp">
+        android:paddingEnd="13dp"
+        android:paddingBottom="10dp">
 
-        <ImageButton
-            android:id="@+id/btn_attach"
-            style="@style/IconBtn"
-            android:layout_marginBottom="2dp"
-            android:contentDescription="@string/attach"
-            android:src="@drawable/ic_attach" />
-
-        <EditText
-            android:id="@+id/input"
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_input"
-            android:hint="@string/hint_message"
-            android:inputType="textCapSentences|textMultiLine"
-            android:maxLines="7"
-            android:minHeight="42dp"
-            android:paddingStart="14dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="14dp"
-            android:paddingBottom="10dp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="15sp"
-            android:importantForAutofill="no" />
+            android:background="@drawable/bg_input_pill"
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="2dp">
 
-        <ImageButton
-            android:id="@+id/btn_send"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:layout_marginBottom="2dp"
-            android:background="@drawable/bg_send"
-            android:contentDescription="@string/send"
-            android:padding="9dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_send"
-            app:tint="@color/white" />
+            <ImageButton
+                android:id="@+id/btn_attach"
+                style="@style/RowBtn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginBottom="1dp"
+                android:contentDescription="@string/attach"
+                android:src="@drawable/ic_attach" />
+
+            <EditText
+                android:id="@+id/input"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/hint_message"
+                android:importantForAutofill="no"
+                android:inputType="textCapSentences|textMultiLine"
+                android:maxLines="6"
+                android:minHeight="40dp"
+                android:paddingStart="2dp"
+                android:paddingTop="9dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="9dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="15sp" />
+
+            <ImageButton
+                android:id="@+id/btn_send"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginBottom="1dp"
+                android:background="@drawable/bg_send"
+                android:contentDescription="@string/send"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_send"
+                app:tint="@color/white" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextView
         android:id="@+id/status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/bg_field"
-        android:paddingStart="12dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="12dp"
-        android:paddingBottom="4dp"
+        android:background="@color/bg_surface"
+        android:paddingStart="14dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="6dp"
         android:textColor="@color/text_secondary"
         android:textSize="11sp"
         android:visibility="gone" />

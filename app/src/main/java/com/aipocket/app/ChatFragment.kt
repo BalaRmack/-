@@ -25,7 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 class ChatFragment : Fragment() {
 
     private lateinit var list: RecyclerView
-    private lateinit var emptyView: TextView
+    private lateinit var emptyView: View
     private lateinit var input: EditText
     private lateinit var btnSend: ImageButton
     private lateinit var attachRow: LinearLayout
@@ -47,7 +47,7 @@ class ChatFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         list = view.findViewById(R.id.list)
-        emptyView = view.findViewById(R.id.empty)
+        emptyView = view.findViewById(R.id.empty_box)
         input = view.findViewById(R.id.input)
         btnSend = view.findViewById(R.id.btn_send)
         attachRow = view.findViewById(R.id.attach_row)

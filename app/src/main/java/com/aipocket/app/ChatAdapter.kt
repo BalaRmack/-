@@ -53,9 +53,7 @@ class ChatAdapter(
             holder.itemView.findViewById<View>(R.id.footer).layoutParams = it
         }
 
-        holder.bubble.setBackgroundResource(
-            if (m.failed) R.drawable.bg_error_bubble else if (isUser) R.drawable.bg_bubble_user else R.drawable.bg_bubble_ai
-        )
+
         holder.text.setTextColor(
             ContextCompat.getColor(
                 ctx,
@@ -66,12 +64,29 @@ class ChatAdapter(
                 }
             )
         )
-        val maxW = (ctx.resources.displayMetrics.widthPixels * 0.86f).toInt()
-        holder.text.maxWidth = maxW
+        val ratio = if (isUser) 0.80f else 0.94f
+        holder.text.maxWidth = (ctx.resources.displayMetrics.widthPixels * ratio).toInt()
+        val pad = ctx.dp(13)
+        val tiny = ctx.dp(2)
+        when {
+            m.failed -> {
+                holder.bubble.setBackgroundResource(R.drawable.bg_error_card)
+                holder.bubble.setPadding(pad, pad, pad, pad)
+            }
+            isUser -> {
+                holder.bubble.setBackgroundResource(R.drawable.bg_bubble_user)
+                holder.bubble.setPadding(pad, pad - 2, pad, pad)
+            }
+            else -> {
+                holder.bubble.background = null
+                holder.bubble.setPadding(tiny, tiny, tiny, tiny)
+            }
+        }
 
         val body = if (position == streamingIndex && m.text.isNotEmpty()) m.text + " ▌" else m.text
         if (body.isEmpty()) {
-            holder.text.text = if (position == streamingIndex) "…думаю" else ""
+            holder.text.text = if (position == streamingIndex) "думаю…" else ""
+            holder.text.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
         } else {
             holder.text.text = MarkdownLite.render(ctx, body)
         }

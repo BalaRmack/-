@@ -83,7 +83,6 @@ class CodeFragment : Fragment() {
         btnSend = view.findViewById(R.id.btn_ai_send)
 
         editor.applyStyle(Settings.codeFont(requireContext()), Settings.lineNumbers(requireContext()))
-        editor.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.editor_bg))
 
         buildQuickActions()
 
@@ -124,20 +123,28 @@ class CodeFragment : Fragment() {
             if (uri != null) exportFile(uri)
         }
 
-        openFirstOrSample()
+        runCatching { openFirstOrSample() }.onFailure { t ->
+            if (isAdded) {
+                aiPanel.visibility = View.VISIBLE
+                aiHead.text = "Ошибка инициализации"
+                aiText.text = Crashes.dump(t)
+            }
+        }
     }
 
     private val rehighlight = Runnable {
         val ctx = context
         val editable = editor.text
         if (ctx != null && editable != null && !loading) {
-            SyntaxHighlighter.highlight(ctx, editable, Attach.langOf(current))
+            runCatching { SyntaxHighlighter.highlight(ctx, editable, Attach.langOf(current)) }
         }
     }
 
     override fun onResume() {
         super.onResume()
         editor.applyStyle(Settings.codeFont(requireContext()), Settings.lineNumbers(requireContext()))
+        editor.refreshColors(requireContext())
+        updateInfo()
     }
 
     override fun onPause() {
@@ -197,13 +204,11 @@ class CodeFragment : Fragment() {
         fileRow.removeAllViews()
         for (name in files) {
             val tv = TextView(ctx)
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dp(28))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dp(30))
             lp.marginEnd = ctx.dp(6)
             tv.layoutParams = lp
-            tv.setBackgroundResource(
-                if (name == current) R.drawable.bg_file_chip_active else R.drawable.bg_file_chip
-            )
-            tv.setPadding(ctx.dp(10), 0, ctx.dp(10), 0)
+            tv.setBackgroundResource(if (name == current) R.drawable.bg_pill_active else R.drawable.bg_pill_soft)
+            tv.setPadding(ctx.dp(11), 0, ctx.dp(11), 0)
             tv.gravity = Gravity.CENTER_VERTICAL
             tv.isSingleLine = true
             tv.textSize = 12f
@@ -244,7 +249,7 @@ class CodeFragment : Fragment() {
         hideAi()
         rebuildFileRow(CodeStore.list(ctx))
         updateInfo()
-        rehighlight.run()
+        runCatching { rehighlight.run() }
     }
 
     private fun save(showToast: Boolean) {
@@ -485,16 +490,17 @@ class CodeFragment : Fragment() {
         quickRow.removeAllViews()
         for ((label, instruction) in quickActions) {
             val tv = TextView(ctx)
-            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dp(30))
+            val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dp(32))
             lp.marginEnd = ctx.dp(6)
             tv.layoutParams = lp
-            tv.setBackgroundResource(R.drawable.bg_file_chip)
-            tv.setPadding(ctx.dp(11), 0, ctx.dp(11), 0)
+            tv.setBackgroundResource(R.drawable.bg_pill_soft)
+            tv.setPadding(ctx.dp(12), 0, ctx.dp(12), 0)
             tv.gravity = Gravity.CENTER_VERTICAL
             tv.isSingleLine = true
-            tv.textSize = 12f
+            tv.textSize = 12.5f
             tv.text = label
             tv.setTextColor(ContextCompat.getColor(ctx, R.color.brand))
+            tv.setTypeface(Typeface.DEFAULT_BOLD)
             tv.setOnClickListener {
                 aiPrompt.setText(instruction)
                 ask(instruction)
